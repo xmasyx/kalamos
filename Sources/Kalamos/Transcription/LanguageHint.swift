@@ -79,4 +79,44 @@ enum LanguageHint {
         guard let detected, let guessed = guess(text), guessed != detected else { return nil }
         return guessed
     }
+
+    /// The language to decode in again when the label on the words cannot be
+    /// trusted at all — nil to keep what we have.
+    ///
+    /// Aggiunta il 2026-09-07, e il caso che l'ha aperta spiega perché
+    /// `contradicts` da sola non bastava. Alle 17:28 una dettatura interamente
+    /// italiana è uscita in spagnolo: Whisper aveva scelto `es`, che non è fra
+    /// le lingue di questa app, quindi `mapLanguage` restituiva `nil`,
+    /// `contradicts` usciva subito sul suo `guard let detected` e la rete non
+    /// scattava **proprio nel caso in cui l'etichetta era più sbagliata**.
+    ///
+    /// E i marcatori, da soli, non possono salvarlo: un testo decodificato con
+    /// un prior straniero non contiene le parole-spia della lingua vera — le
+    /// spie sono esattamente ciò che quel decode non produce. Sul testo reale
+    /// di quel giorno `guess` risponde `nil`. Perciò quando il motore dichiara
+    /// una lingua che non hai attivato, il segnale non sono le parole, è la
+    /// dichiarazione stessa: si ridecodifica nella lingua predefinita.
+    ///
+    /// - Parameters:
+    ///   - reported: la lingua grezza dichiarata dal motore (nil = non l'ha detta).
+    ///   - detected: quella stessa lingua mappata sulle lingue attive (nil = fuori lista).
+    ///   - allowed: le lingue attive; nessuna risposta esce mai da qui.
+    ///   - fallback: la lingua predefinita, usata SOLO quando il motore ha
+    ///     dichiarato una lingua fuori lista.
+    static func rescue(reported: String?, detected: Language?, text: String,
+                       allowed: Set<Language>, fallback: Language?) -> Language? {
+        let target: Language?
+        if detected != nil {
+            target = contradicts(detected, text: text)        // ISC-111, l'«Amen»
+        } else if reported != nil {
+            // Fuori lista: prima le parole, se parlano chiaro; poi il ripiego.
+            target = guess(text) ?? fallback
+        } else {
+            // Il motore non ha detto niente: nessuna prova che sia andata
+            // storta, quindi si agisce solo su un indizio testuale sicuro.
+            target = guess(text)
+        }
+        guard let target, allowed.contains(target) else { return nil }
+        return target
+    }
 }

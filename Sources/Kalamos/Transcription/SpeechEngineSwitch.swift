@@ -129,4 +129,7 @@ final class SpeechEngineSwitch: Transcriber, @unchecked Sendable {
     /// Parakeet resta senza — e mandarlo a chi non lo legge sarebbe la premessa
     /// perfetta per credere un domani che sia acceso quando non lo è.
     func setVocabulary(_ terms: [String]) { active.setVocabulary(terms) }
+
+    /// Stessa disciplina del vocabolario: al motore ATTIVO, non a tutti.
+    func setFallbackLanguage(_ language: Language) { active.setFallbackLanguage(language) }
 }

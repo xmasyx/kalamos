@@ -96,4 +96,70 @@ struct LanguageHintTests {
     @Test func noDetectedLanguageMeansNothingToContradict() {
         #expect(LanguageHint.contradicts(nil, text: "che cosa sono queste parole nelle preferenze") == nil)
     }
+
+    // ── rescue: la lingua fuori lista (2026-09-07) ───────────────────────────
+
+    /// Il testo VERO del 7 settembre 2026, ore 17:28:41 nel log: parlato
+    /// italiano decodificato con il prior spagnolo perché Whisper aveva scelto
+    /// `es`, che non è fra le lingue di questa app.
+    private static let loSpagnoloDelSetteSettembre = """
+    A inicio del mensaje, scusate que he esperado la jornada a responde, pero \
+    he tenido dos encuentros de trabajo con dos clientes. con due clienti \
+    En general, scusate, he encontrado un modo correcto.
+    """
+
+    /// **La misura che giustifica il ripiego.** Su un testo uscito da un prior
+    /// straniero i marcatori della lingua vera non ci sono — sono esattamente
+    /// ciò che quel decode non produce — quindi `guess` non può salvarlo.
+    @Test func wordsAloneCannotRescueAForeignDecode() {
+        #expect(LanguageHint.guess(Self.loSpagnoloDelSetteSettembre) == nil)
+    }
+
+    /// Quando il motore dichiara una lingua che non hai attivato, il segnale è
+    /// la dichiarazione stessa: si ridecodifica nella predefinita.
+    @Test func anOutOfListLanguageFallsBackToTheDefault() {
+        #expect(LanguageHint.rescue(reported: "es", detected: nil,
+                                    text: Self.loSpagnoloDelSetteSettembre,
+                                    allowed: [.italian, .english, .french],
+                                    fallback: .italian) == .italian)
+    }
+
+    /// Ma se le parole parlano chiaro, vincono loro sul ripiego.
+    @Test func theWordsWinOverTheFallbackWhenTheyAreClear() {
+        let english = """
+        The thing that I would like to have from them is the report that they \
+        have been writing about this, because there is nothing else
+        """
+        #expect(LanguageHint.rescue(reported: "es", detected: nil, text: english,
+                                    allowed: [.italian, .english, .french],
+                                    fallback: .italian) == .english)
+    }
+
+    /// Il ripiego non esce mai dalle lingue attive.
+    @Test func theFallbackNeverLeavesTheEnabledSet() {
+        #expect(LanguageHint.rescue(reported: "es", detected: nil,
+                                    text: Self.loSpagnoloDelSetteSettembre,
+                                    allowed: [.english], fallback: .italian) == nil)
+    }
+
+    /// Motore muto e nessun indizio: non si tocca niente. Il ripiego vale solo
+    /// come risposta a una lingua DICHIARATA e fuori lista, non come default.
+    @Test func aSilentEngineWithNoHintChangesNothing() {
+        #expect(LanguageHint.rescue(reported: nil, detected: nil,
+                                    text: Self.loSpagnoloDelSetteSettembre,
+                                    allowed: [.italian, .english, .french],
+                                    fallback: .italian) == nil)
+    }
+
+    /// E l'«Amen» di ISC-111 continua a passare dalla stessa porta.
+    @Test func theAmenStillGoesThroughRescue() {
+        let real = """
+        Un altro problema è che nelle impostazioni di Kalamos, nelle parole tue, \
+        dopo l'ultima che ha aggiunto, non mi fa vedere le altre, quindi quando \
+        sono nel campo non riesco più a scorrere
+        """
+        #expect(LanguageHint.rescue(reported: "en", detected: .english, text: real,
+                                    allowed: [.italian, .english, .french],
+                                    fallback: .italian) == .italian)
+    }
 }

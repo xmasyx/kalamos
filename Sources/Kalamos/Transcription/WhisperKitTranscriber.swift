@@ -57,6 +57,14 @@ final class WhisperKitTranscriber: Transcriber, @unchecked Sendable {
     private let vocabBox = OSAllocatedUnfairLock<[String]>(initialState: [])
     func setVocabulary(_ terms: [String]) { vocabBox.withLock { $0 = terms } }
 
+    // La lingua predefinita, per il solo caso in cui il rilevatore scelga una
+    // lingua che l'utente non ha attivato (spagnolo su italiano, 2026-09-07).
+    // Arriva da fuori come il vocabolario, e per la stessa ragione: un banco
+    // deve poterla tenere ferma senza leggere i defaults dell'app.
+    private let fallbackBox = OSAllocatedUnfairLock<Language?>(initialState: nil)
+    func setFallbackLanguage(_ language: Language) { fallbackBox.withLock { $0 = language } }
+    private var fallbackLanguage: Language? { fallbackBox.withLock { $0 } }
+
     /// Whether `decodeCovering` goes back for stretches that produced no words
     /// (ISC-174). ON always, except under a bench that is measuring what it
     /// costs — see the note where it is read. Settable rather than read from
@@ -514,11 +522,24 @@ final class WhisperKitTranscriber: Transcriber, @unchecked Sendable {
         // Only when we let Whisper choose (a forced language is the user's
         // instruction, not a guess to second-guess), only when the hint is
         // confident, and only into a language the user has enabled.
+        // La lingua GREZZA nel log, sempre, quando è il motore a sceglierla
+        // (2026-09-07). Senza questa riga il registro mostrava soltanto la
+        // lingua mappata, e una scelta fuori lista appariva come la
+        // predefinita: il log diceva `lang=it` su un testo spagnolo.
+        if forced == nil {
+            let reported = decoded.language ?? "—"
+            Log.write("whisperkit: lingua rilevata \"\(reported)\""
+                      + (detected == nil
+                         ? " — FUORI dalle lingue attive, il testo esce con quel prior"
+                         : ""))
+        }
+
         if forced == nil,
-           let corrected = LanguageHint.contradicts(detected, text: text),
-           allowedLanguages.contains(corrected) {
-            Log.write("language mismatch: whisper said \(detected?.rawValue ?? "?")"
-                      + " but the words look \(corrected.rawValue) — decoding again")
+           let corrected = LanguageHint.rescue(reported: decoded.language, detected: detected,
+                                               text: text, allowed: allowedLanguages,
+                                               fallback: fallbackLanguage) {
+            Log.write("language mismatch: whisper said \(decoded.language ?? "?")"
+                      + " but the words go to \(corrected.rawValue) — decoding again")
             var second = options
             second.language = corrected.rawValue
             second.detectLanguage = false

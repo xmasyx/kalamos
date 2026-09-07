@@ -397,12 +397,18 @@ final class DictationController {
                 // difetto che lo teneva chiuso è stato misurato morto. Su Parakeet
                 // questa chiamata non fa niente: quel motore non ha un prompt.
                 transcriber.setVocabulary(Vocabulary.terms)
+                transcriber.setFallbackLanguage(defaultLanguage)
                 let result = try await transcriber.transcribe(
                     samples, allowedLanguages: enabledLanguages,
                     forced: autoDetect ? nil : defaultLanguage)
                 let sourceLang = result.detectedLanguage ?? defaultLanguage
                 var text = result.text
-                Log.write("transcribed lang=\(sourceLang.rawValue) text=\"\(text)\"")
+                // Il ripiego si dichiara (2026-09-07): questa riga scriveva
+                // `lang=it` anche quando il motore aveva scelto tutt'altro, e
+                // un log che tace il ripiego non è un registro, è un alibi.
+                Log.write("transcribed lang=\(sourceLang.rawValue)"
+                          + (result.detectedLanguage == nil ? " (ripiego: il motore non ha dato una lingua attiva)" : "")
+                          + " text=\"\(text)\"")
                 let rawText = text
                 guard !text.isEmpty else { state.status = .idle; return }
 

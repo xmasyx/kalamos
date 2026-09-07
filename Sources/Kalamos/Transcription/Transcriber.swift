@@ -42,11 +42,19 @@ protocol Transcriber: Sendable {
     /// measures whichever domain the probe happens to run in, and that has cost
     /// this project three wrong answers.
     func setVocabulary(_ terms: [String])
+
+    /// La lingua in cui ridecodificare quando il rilevatore sceglie una lingua
+    /// che l'utente NON ha attivato — spagnolo su parlato italiano, il 7
+    /// settembre 2026. In quel caso il testo in mano è già straniero, quindi
+    /// nessun indizio ricavato dalle sue parole può salvarlo: serve una lingua
+    /// decisa da fuori. Default no-op: la legge solo WhisperKit.
+    func setFallbackLanguage(_ language: Language)
 }
 
 extension Transcriber {
     func setModel(_ name: String) async {}
     func setVocabulary(_ terms: [String]) {}
+    func setFallbackLanguage(_ language: Language) {}
 }
 
 /// No-model transcriber so the full pipeline (hotkey → audio → format →
