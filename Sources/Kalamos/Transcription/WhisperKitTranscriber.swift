@@ -1344,6 +1344,7 @@ final class WhisperKitTranscriber: Transcriber, @unchecked Sendable {
         case "italian", "italiano": code = "it"
         case "english", "inglese":  code = "en"
         case "french", "francese", "français": code = "fr"
+        case "russian", "russo", "русский": code = "ru"
         default: code = raw          // already an ISO code like "it"
         }
         guard let lang = Language(rawValue: code), allowed.contains(lang) else { return nil }

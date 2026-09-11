@@ -106,7 +106,7 @@ if let flagIndex = CommandLine.arguments.firstIndex(of: "--clean") {
     let args = CommandLine.arguments
     let text = flagIndex + 1 < args.count ? args[flagIndex + 1] : ""
     guard !text.isEmpty, !text.hasPrefix("--") else {
-        print("usage: Kalamos --clean \"your dictated text\" [--lang it|en|fr]")
+        print("usage: Kalamos --clean \"your dictated text\" [--lang it|en|fr|ru]")
         exit(2)
     }
     var language = Language.english
@@ -272,7 +272,7 @@ if let flagIndex = CommandLine.arguments.firstIndex(of: "--selftest-engine") {
             // Warm-up discarded: the first CoreML call pays lazy compilation.
             if let first = samplesByClip.first {
                 _ = try await transcriber.transcribe(
-                    first.samples, allowedLanguages: [.italian, .english, .french], forced: forced)
+                    first.samples, allowedLanguages: Set(Language.allCases), forced: forced)
             }
             struct EngineRow: Codable {
                 let clip: String, engine: String, pass: Int
@@ -289,7 +289,7 @@ if let flagIndex = CommandLine.arguments.firstIndex(of: "--selftest-engine") {
                 for clip in samplesByClip {
                     let t0 = Date()
                     let out = try await transcriber.transcribe(
-                        clip.samples, allowedLanguages: [.italian, .english, .french],
+                        clip.samples, allowedLanguages: Set(Language.allCases),
                         forced: forced)
                     let seconds = Date().timeIntervalSince(t0)
                     let empties = whisper?.takeEmptyBeforeRecovery() ?? 0
@@ -1666,6 +1666,7 @@ if CommandLine.arguments.contains("--selftest-format") {
         ]
         let en = FormattingContext(language: .english, frontmostBundleID: nil)
         let fr = FormattingContext(language: .french, frontmostBundleID: nil)
+        let ru = FormattingContext(language: .russian, frontmostBundleID: nil)
         // Same defect, other languages — enumerated because a class does not
         // stop at the language you happened to hit it in.
         let siblings: [(FormattingContext, String, String, String?)] = [
@@ -1675,6 +1676,13 @@ if CommandLine.arguments.contains("--selftest-format") {
             (fr, "prends le lait virgule puis reviens", "lait, puis", "virgule"),
             (fr, "à quel point c'est grave", "quel point", nil),
             (en, "what period are we in", "what period", nil),
+            // Russian, 2026-09-11. «точка зрения» is the same trap as «punto di
+            // vista» and «à quel point», in the alphabet where the word markers
+            // do not reach.
+            (ru, "это его точка зрения", "точка зрения", nil),
+            (ru, "я уже закончил точка", "закончил.", "закончил точка"),
+            (ru, "хлеб запятая молоко", "хлеб, молоко", "запятая"),
+            (ru, "ты уверен вопросительный знак", "уверен?", "вопросительный"),
         ]
         var fails = 0
         for (input, must, forbidden) in cases {

@@ -767,7 +767,9 @@ struct AdvancedSection: View {
                     note: L.t("La lingua in cui è scritto il menu e questa finestra. Non è la lingua in cui detti.",
                               "The language the menu and this window are written in. Not the one you dictate in.",
                               "La langue du menu et de cette fenêtre. Pas celle de la dictée.")) {
-                ChipRow(options: Language.allCases.map { ($0, $0.displayName, "") },
+                // `interface`, not `allCases`: the app hears more languages than
+                // it is written in.
+                ChipRow(options: Language.interface.map { ($0, $0.displayName, "") },
                         isOn: { draft.uiLanguage == $0 },
                         pick: { draft.uiLanguage = $0 })
             }

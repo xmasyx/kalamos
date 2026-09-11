@@ -3,18 +3,38 @@ import Foundation
 import Combine
 
 /// Spoken language Kalamos recognizes in v1.
+///
+/// Russian joined on 2026-09-11, and it is the first case that is **spoken but
+/// not read**: both engines transcribe it (Whisper large-v3-turbo is
+/// multilingual, and Parakeet v3 carries 25 European languages with Cyrillic in
+/// its vocabulary), while the interface itself exists in three languages only.
+/// That is what `interface` below is for — offering a Russian menu that comes
+/// out in English would be a promise the app cannot keep.
 enum Language: String, CaseIterable, Codable {
     case italian = "it"
     case english = "en"
     case french = "fr"
+    case russian = "ru"
 
     var displayName: String {
         switch self {
         case .italian: return "Italiano"
         case .english: return "English"
         case .french: return "Français"
+        case .russian: return "Русский"
         }
     }
+
+    /// The languages the app itself is WRITTEN in — the menu, the preferences,
+    /// the dialogs. A subset of the ones it can hear, and deliberately spelled
+    /// out rather than derived: this list grows only when someone has actually
+    /// translated every string in `L`, which is a human act, not a case in an
+    /// enum.
+    static let interface: [Language] = [.italian, .english, .french]
+
+    /// Cyrillic-script languages, so the parts that reason about the alphabet
+    /// do not have to know which case is which.
+    var isCyrillic: Bool { self == .russian }
 }
 
 /// How transcribed text is cleaned up before injection.
@@ -413,13 +433,25 @@ final class AppState: ObservableObject {
             defaults.set(looksEstablished, forKey: "didCompleteOnboarding")
         }
 
+        // No screen has ever let anyone pick this set: it is written at first
+        // launch and read back forever. So a stored copy of the complete list of
+        // the day is not a choice, it is that day's default — and reading it as a
+        // choice would keep Russian out of the menu and out of auto-detect on
+        // every install that predates it. Only a set someone genuinely narrowed
+        // survives an update untouched.
         if let raw = defaults.array(forKey: "enabledLanguages") as? [String] {
-            enabledLanguages = Set(raw.compactMap(Language.init(rawValue:)))
+            let stored = Set(raw.compactMap(Language.init(rawValue:)))
+            enabledLanguages = stored == Self.languagesShippedBeforeRussian
+                ? Set(Language.allCases) : stored
         } else {
-            enabledLanguages = [.italian, .english, .french]
+            enabledLanguages = Set(Language.allCases)
         }
         if enabledLanguages.isEmpty { enabledLanguages = [.english] }
     }
+
+    /// The complete language list as it shipped until 2026-09-10, recognised on
+    /// disk so it can be widened instead of mistaken for a narrowing.
+    static let languagesShippedBeforeRussian: Set<Language> = [.italian, .english, .french]
 
     /// The Mac's own language, for the first screen someone ever sees — explaining
     /// an app in a language the reader may not have is a strange way to begin.
@@ -429,6 +461,8 @@ final class AppState: ObservableObject {
         case "fr": return .french
         default:   return .english
         }
+        // Russian is deliberately absent: this answers "what does the FIRST
+        // screen read like", and there is no Russian interface to offer.
     }
 
     private func persist(_ key: String, _ value: Any) { defaults.set(value, forKey: key) }

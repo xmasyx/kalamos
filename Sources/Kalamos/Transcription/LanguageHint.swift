@@ -48,8 +48,34 @@ enum LanguageHint {
     /// Italian speech quoting an English product name — must not be re-decoded.
     private static let requiredMargin = 2
 
+    /// The share of letters that must be Cyrillic before the alphabet decides.
+    ///
+    /// Not 1.0: real Russian dictation carries Latin inside it — a product name,
+    /// an acronym, a URL — and a single English word must not disqualify the
+    /// script. Not 0.5 either: a mostly-Italian sentence quoting two Russian
+    /// words is Italian.
+    private static let cyrillicShare = 0.6
+
     /// The language this text looks like, or nil when it is not clear.
     static func guess(_ text: String) -> Language? {
+        // **The alphabet first, because for Russian the alphabet IS the marker.**
+        // Word markers exist to separate three languages that share the Latin
+        // script, where only vocabulary can tell them apart. Cyrillic needs none
+        // of that: no Italian, English or French sentence is written in it, so
+        // the letters carry more evidence than any word list, and they carry it
+        // on text of any length. Adding Russian word markers on top would be a
+        // second, weaker signal for a decision the first one already makes.
+        //
+        // Within this app the reading is unambiguous because Russian is the only
+        // Cyrillic language it hears. On the day a second one arrives — Ukrainian
+        // and Bulgarian are the near ones — this is the line that has to learn
+        // to tell them apart, and word markers become the right tool again.
+        let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
+        if !letters.isEmpty {
+            let cyrillic = letters.filter { isCyrillic($0) }.count
+            if Double(cyrillic) / Double(letters.count) >= cyrillicShare { return .russian }
+        }
+
         let words = text.lowercased()
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
             .filter { !$0.isEmpty }
@@ -68,6 +94,14 @@ enum LanguageHint {
         let runnerUp = ranked.dropFirst().first?.value ?? 0
         guard best.value >= runnerUp * requiredMargin, best.value > runnerUp else { return nil }
         return best.key
+    }
+
+    /// Cyrillic proper, plus the supplement that holds the letters the Slavic
+    /// languages outside Russian use. Ranges rather than a `CharacterSet` built
+    /// from a string, so nothing depends on a list of characters someone typed.
+    private static func isCyrillic(_ scalar: Unicode.Scalar) -> Bool {
+        (0x0400...0x04FF).contains(Int(scalar.value))       // Cyrillic
+            || (0x0500...0x052F).contains(Int(scalar.value))  // Cyrillic Supplement
     }
 
     /// Does the text contradict the language Whisper reported?

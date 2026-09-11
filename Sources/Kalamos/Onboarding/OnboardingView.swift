@@ -953,20 +953,30 @@ struct OnboardingView: View {
         }
     }
 
+    /// `ui` is not read in here any more, and it still has to be passed: the
+    /// call site reads `state.uiLanguage` to hand it over, and that read is what
+    /// subscribes the view to a language change. The wording itself comes from
+    /// `L.t`, like every sibling above — a switch over `(mode, ui)` had to spell
+    /// out one row per language, which made adding a spoken language the app
+    /// does not read into a compile error with four copied strings as its fix.
     private static func howToUse(_ mode: TriggerMode, _ key: String, _ ui: Language) -> String {
-        switch (mode, ui) {
-        case (.singleTap, .italian): return "Tocca \(key) e parla. Toccalo di nuovo e il testo viene scritto dove hai il cursore."
-        case (.singleTap, .french):  return "Appuyez sur \(key) et parlez. Réappuyez et le texte s’écrit au curseur."
-        case (.singleTap, .english): return "Tap \(key) and speak. Tap again and the text is written at your cursor."
-        case (.doubleTap, .italian): return "Tocca due volte \(key) e parla. Tocca di nuovo e il testo viene scritto dove hai il cursore."
-        case (.doubleTap, .french):  return "Appuyez deux fois sur \(key) et parlez. Réappuyez et le texte s’écrit au curseur."
-        case (.doubleTap, .english): return "Double-tap \(key) and speak. Tap again and the text is written at your cursor."
-        case (.hold, .italian): return "Tieni premuto \(key) e parla. Quando lasci, il testo compare dove hai il cursore."
-        case (.hold, .french):  return "Maintenez \(key) et parlez. En relâchant, le texte apparaît au curseur."
-        case (.hold, .english): return "Hold \(key) and speak. Release, and the text lands at your cursor."
-        case (.both, .italian): return "Tieni premuto \(key) e parla, oppure toccalo due volte per andare a mani libere."
-        case (.both, .french):  return "Maintenez \(key) et parlez, ou appuyez deux fois pour les mains libres."
-        case (.both, .english): return "Hold \(key) and speak — or double-tap it to go hands-free."
+        switch mode {
+        case .singleTap:
+            return L.t("Tocca \(key) e parla. Toccalo di nuovo e il testo viene scritto dove hai il cursore.",
+                       "Tap \(key) and speak. Tap again and the text is written at your cursor.",
+                       "Appuyez sur \(key) et parlez. Réappuyez et le texte s’écrit au curseur.")
+        case .doubleTap:
+            return L.t("Tocca due volte \(key) e parla. Tocca di nuovo e il testo viene scritto dove hai il cursore.",
+                       "Double-tap \(key) and speak. Tap again and the text is written at your cursor.",
+                       "Appuyez deux fois sur \(key) et parlez. Réappuyez et le texte s’écrit au curseur.")
+        case .hold:
+            return L.t("Tieni premuto \(key) e parla. Quando lasci, il testo compare dove hai il cursore.",
+                       "Hold \(key) and speak. Release, and the text lands at your cursor.",
+                       "Maintenez \(key) et parlez. En relâchant, le texte apparaît au curseur.")
+        case .both:
+            return L.t("Tieni premuto \(key) e parla, oppure toccalo due volte per andare a mani libere.",
+                       "Hold \(key) and speak — or double-tap it to go hands-free.",
+                       "Maintenez \(key) et parlez, ou appuyez deux fois pour les mains libres.")
         }
     }
 }

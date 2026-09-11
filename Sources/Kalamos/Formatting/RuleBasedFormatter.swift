@@ -29,6 +29,13 @@ struct RuleBasedFormatter: TextFormatter {
         .english: ["um", "uh", "erm", "hmm"],
         .italian: SpeechRepairs.fillerPuri.sorted(),
         .french:  ["euh"],
+        // Russian, 2026-09-11, and untuned in the same honest sense as English
+        // and French: no archive of Russian dictations exists to measure against.
+        // Only sounds, never words — «ну» and «вот» are the obvious candidates
+        // and are deliberately absent, because they are ordinary words and this
+        // list deletes on sight. «мм» is out too: two letters that are also how
+        // millimetres come back from an engine.
+        .russian: ["эм", "ээ", "эээ", "ммм"],
     ]
 
     // Spoken commands → literal output. Order matters (longest first).
@@ -53,6 +60,14 @@ struct RuleBasedFormatter: TextFormatter {
             ("nouveau paragraphe", "\n\n"), ("à la ligne", "\n"), ("nouvelle ligne", "\n"),
             ("point d'interrogation", "?"), ("point d'exclamation", "!"),
             ("point virgule", ";"), ("deux points", ":"),
+        ],
+        // Russian follows the same split as the three above: only phrases that
+        // cannot be anything but a command live here, and the bare names
+        // «точка» and «запятая» go through the context-aware pass below.
+        .russian: [
+            ("новый абзац", "\n\n"), ("с новой строки", "\n"), ("новая строка", "\n"),
+            ("вопросительный знак", "?"), ("восклицательный знак", "!"),
+            ("точка с запятой", ";"), ("двоеточие", ":"),
         ],
     ]
 
@@ -117,6 +132,28 @@ struct RuleBasedFormatter: TextFormatter {
                               "de", "avec", "double", "ma", "sa", "leur",
                               "quel", "quelle", "quels", "quelles"],
                 followNouns: ["flottante", "décimale", "fixe"]),
+        ],
+        // Russian has no articles, so the determiner column carries what does the
+        // same job here: quantifiers, demonstratives, possessives and the
+        // adjectives that actually precede these two nouns in speech. The
+        // follow-noun column is where the real work is — «точка зрения» (point of
+        // view) and «точка отсчёта» (reference point) are common enough that
+        // losing them would be the «a che punto siamo» bug in another language.
+        .russian: [
+            PunctuationWord(
+                word: "точка", replacement: ".",
+                determiners: ["одна", "эта", "та", "каждая", "любая", "какая", "которая",
+                              "моя", "твоя", "своя", "наша", "ваша", "их",
+                              "первая", "вторая", "последняя", "крайняя", "красная",
+                              "слабая", "сильная", "жирная", "другая", "та же", "ни"],
+                followNouns: ["зрения", "отсчёта", "отсчета", "опоры", "входа", "выхода",
+                              "кипения", "росы", "невозврата", "зрения", "в"]),
+            PunctuationWord(
+                word: "запятая", replacement: ",",
+                determiners: ["одна", "эта", "та", "каждая", "любая", "какая", "которая",
+                              "лишняя", "ни", "без", "десятичная", "плавающая",
+                              "первая", "последняя", "другая", "моя", "своя"],
+                followNouns: ["здесь", "тут", "нужна", "нужен", "лишняя", "стоит"]),
         ],
         .english: [
             PunctuationWord(

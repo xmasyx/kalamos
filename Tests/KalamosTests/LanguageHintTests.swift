@@ -151,6 +151,50 @@ struct LanguageHintTests {
                                     fallback: .italian) == nil)
     }
 
+    // MARK: - Il russo, 2026-09-11
+
+    /// Per il russo il segnale è l'ALFABETO, e vale su testo di qualunque
+    /// lunghezza: la soglia di sei parole esiste per separare tre lingue latine
+    /// fra loro, non per riconoscere una scrittura che le altre tre non usano.
+    @Test func cyrillicTextIsRussianEvenWhenShort() {
+        #expect(LanguageHint.guess("Привет, как дела?") == .russian)
+        #expect(LanguageHint.guess("Сегодня утром я пошёл в магазин за хлебом и молоком") == .russian)
+    }
+
+    /// La prova che conta di più: una frase italiana non deve MAI diventare
+    /// russa. L'alfabeto è una porta a senso unico.
+    @Test func latinTextIsNeverRussian() {
+        #expect(LanguageHint.guess("Allora facciamo così, quando arrivi mi chiami e poi ne parliamo con calma") != .russian)
+        #expect(LanguageHint.guess("The thing that would have been useful there is the one they asked about") != .russian)
+    }
+
+    /// E una frase italiana che CITA due parole russe resta italiana: la soglia
+    /// guarda la quota delle lettere, non la loro presenza.
+    @Test func aQuotedRussianWordDoesNotFlipTheSentence() {
+        let mixed = "Il titolo del libro era Война и мир, quindi guerra e pace, e questo spiega perché non lo avevo ancora finito"
+        #expect(LanguageHint.guess(mixed) == .italian)
+    }
+
+    /// Whisper dichiara `ru` su una lingua attiva: nessun soccorso, si tiene
+    /// quello che ha detto.
+    @Test func russianReportedAndEnabledIsLeftAlone() {
+        #expect(LanguageHint.rescue(reported: "ru", detected: .russian,
+                                    text: "Сегодня утром я пошёл в магазин за хлебом",
+                                    allowed: Set(Language.allCases),
+                                    fallback: .italian) == nil)
+    }
+
+    /// Il caso dello spagnolo del 7/09, ma al contrario: il russo NON è fra le
+    /// lingue attive, il motore lo dichiara, e le parole sono cirilliche. La
+    /// rete deve tacere, perché `allowed` è l'ultima parola e il ripiego non
+    /// migliorerebbe niente su un testo che è davvero russo.
+    @Test func russianIsNotForcedOntoSomeoneWhoDisabledIt() {
+        #expect(LanguageHint.rescue(reported: "ru", detected: nil,
+                                    text: "Сегодня утром я пошёл в магазин за хлебом",
+                                    allowed: [.italian, .english, .french],
+                                    fallback: .italian) == nil)
+    }
+
     /// E l'«Amen» di ISC-111 continua a passare dalla stessa porta.
     @Test func theAmenStillGoesThroughRescue() {
         let real = """

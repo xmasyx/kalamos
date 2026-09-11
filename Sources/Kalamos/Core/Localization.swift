@@ -23,6 +23,11 @@ enum L {
         case .italian: return it
         case .french:  return fr
         case .english: return en
+        // Spoken but not read. Russian can be dictated, and the interface is not
+        // translated into it, so it falls back to English instead of pretending
+        // — and `Language.interface` keeps it out of the picker in the first
+        // place, so this branch is a guarantee rather than a path anyone takes.
+        case .russian: return en
         }
     }
 
