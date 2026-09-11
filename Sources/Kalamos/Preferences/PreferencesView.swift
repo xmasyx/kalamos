@@ -15,6 +15,13 @@ struct PreferencesActions {
     var isLaunchAtLogin: () -> Bool
     var showDiagnostics: () -> Void
     var rerunOnboarding: () -> Void
+    /// Scarica il modello dalla memoria e poi cancella i suoi file. Torna nil se
+    /// è andata, altrimenti il messaggio da mostrare.
+    ///
+    /// Passa dal delegato e non dalla vista perché lo scarico è la metà che
+    /// conta, e l'unico posto che sa chi tiene aperti quali pesi è chi li ha
+    /// costruiti.
+    var deleteModel: (StoredModel) async -> String?
 }
 
 /// Everything that used to be a submenu.
@@ -67,13 +74,19 @@ struct PreferencesView: View {
         // cosa ripulisce. Il contenitore non si chiama «Motori» perché avrebbe
         // dentro una voce «Motore», e un contenitore non può chiamarsi come un
         // suo figlio.
-        case dictation, transcription, wave, words, advanced
+        //
+        // «Modelli» è entrata l'11/09/2026 SUBITO DOPO «Trascrizione», che è il
+        // suo vicino naturale: lì scegli quale macchina ascolta, qui vedi quanto
+        // pesa sul disco quella che hai scelto e butti le altre. L'ordine delle
+        // cinque esistenti non è stato toccato.
+        case dictation, transcription, models, wave, words, advanced
         var id: String { rawValue }
 
         @MainActor var title: String {
             switch self {
             case .dictation: return L.t("Dettatura", "Dictation", "Dictée")
             case .transcription: return L.t("Trascrizione", "Transcription", "Transcription")
+            case .models:    return L.t("Modelli", "Models", "Modèles")
             case .wave:      return L.t("Onda", "Wave", "Onde")
             case .words:     return L.t("Vocabolario e correzioni", "Words & corrections",
                                         "Vocabulaire et corrections")
@@ -85,6 +98,7 @@ struct PreferencesView: View {
             switch self {
             case .dictation: return "mic"
             case .transcription: return "text.bubble"
+            case .models:    return "internaldrive"
             case .wave:      return "waveform"
             case .words:     return "character.book.closed"
             case .advanced:  return "gearshape"
@@ -102,6 +116,7 @@ struct PreferencesView: View {
                         switch section {
                         case .dictation: DictationSection(draft: $draft)
                         case .transcription: TranscriptionSection(draft: $draft, state: state)
+                        case .models:    ModelsSection(state: state, actions: actions)
                         case .wave:      WaveSection(state: state)
                         case .words:     WordsSection()
                         case .advanced:  AdvancedSection(draft: $draft, actions: actions)

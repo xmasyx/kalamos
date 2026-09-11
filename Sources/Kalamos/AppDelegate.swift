@@ -594,7 +594,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             apply: { [weak self] draft in self?.apply(draft) },
             isLaunchAtLogin: { SMAppService.mainApp.status == .enabled },
             showDiagnostics: { [weak self] in self?.showDiagnostics() },
-            rerunOnboarding: { [weak self] in self?.showOnboarding() }))
+            rerunOnboarding: { [weak self] in self?.showOnboarding() },
+            deleteModel: { [weak self] model in await self?.deleteModel(model) ?? nil }))
+    }
+
+    /// Butta un modello dal disco, e prima lo toglie dalla memoria.
+    ///
+    /// **Scarica TUTTO, non solo quello che sta per sparire**, ed è una scelta:
+    /// mappare «questo modello» sul suo detentore è una tabella in più da tenere
+    /// giusta, e sbagliarla vuol dire cancellare file sotto una libreria che li
+    /// sta ancora leggendo. Il prezzo di scaricare tutto sono i secondi del
+    /// prossimo ricarico, che chi ha appena premuto «Elimina» sta già mettendo in
+    /// conto; il prezzo dell'altra strada è un crash.
+    @MainActor
+    private func deleteModel(_ model: StoredModel) async -> String? {
+        (speechSwitch as? SpeechEngineSwitch)?.unloadNow()
+        #if canImport(MLXLLM)
+        await MLXEngine.shared.unloadNow()
+        #endif
+        await PunctuationModel.shared.unload()
+        do {
+            let freed = try ModelInventory.delete(model)
+            Log.write("modello \(model.id) cancellato — \(freed) byte liberati")
+            return nil
+        } catch {
+            Log.write("cancellazione di \(model.id) fallita: \(error)")
+            return L.t("Non sono riuscito a eliminarlo: \(error.localizedDescription)",
+                       "I could not delete it: \(error.localizedDescription)",
+                       "Impossible de le supprimer : \(error.localizedDescription)")
+        }
     }
 
     /// Take a draft and make it true.

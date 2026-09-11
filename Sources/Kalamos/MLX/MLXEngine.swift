@@ -156,6 +156,15 @@ actor MLXEngine {
         }
     }
 
+    /// Dall'esterno, prima di cancellare i pesi dal disco (11/09/2026). Ferma
+    /// anche il timer dello scarico per inattività: un ricarico fra lo scarico e
+    /// la cancellazione riaprirebbe proprio i file che stanno per sparire.
+    func unloadNow() {
+        idleTask?.cancel()
+        idleTask = nil
+        unload()
+    }
+
     private func unload() {
         guard container != nil else { return }
         container = nil

@@ -1066,6 +1066,31 @@ if let i = CommandLine.arguments.firstIndex(of: "--bench-archivio") {
     exit(0)
 }
 
+// `Kalamos --models` — cosa c'è sul disco, quanto pesa, e dove.
+//
+// La stessa lista della pagina «Modelli», in una forma che si legge a distanza:
+// nata l'11/09/2026 per un MacBook Air che non è su questa scrivania.
+if CommandLine.arguments.contains("--models") {
+    let sem = DispatchSemaphore(value: 0)
+    Task { @MainActor in
+        let s = AppState.shared
+        let models = ModelInventory.all(engine: s.speechEngine,
+                                        speechModelID: s.whisperModel,
+                                        cleanupModelID: s.cleanupModelID,
+                                        formatterMode: s.formatterMode)
+        func mb(_ bytes: UInt64) -> String { String(format: "%8.1f MB", Double(bytes) / 1_048_576) }
+        for m in models {
+            let peso = m.isOnDisk ? mb(m.bytes) : "       —  "
+            print("\(peso)  \(m.title)\(m.selected ? "  · in uso adesso" : "")")
+            for folder in m.folders { print("            \(folder.path)") }
+        }
+        print("\n\(mb(ModelInventory.totalBytes(models)))  in tutto")
+        sem.signal()
+    }
+    waitServicingMainActor(sem)
+    exit(0)
+}
+
 // `Kalamos --punct-status` — il modello di punteggiatura è sul disco, integro?
 // Stampa percorso e verdetto della verifica di taglia, esce 0 se pronto, 1 se no.
 // `Kalamos --punct-download` — lo scarica (pinnato alla revisione verificata).
@@ -3063,7 +3088,10 @@ if let flag = CommandLine.arguments.first(where: { $0.hasPrefix("--scatta=") }),
             .flatMap(PreferencesView.Section.init(rawValue:)) ?? .dictation
         PreferencesWindow.shared.show(state: AppState.shared, actions: PreferencesActions(
             apply: { _ in }, isLaunchAtLogin: { false },
-            showDiagnostics: {}, rerunOnboarding: {}), openAt: sezione)
+            showDiagnostics: {}, rerunOnboarding: {},
+            // La sonda fotografa, non cancella: il bottone c'è, e premerlo qui
+            // non toglierebbe i pesi di nessuno.
+            deleteModel: { _ in nil }), openAt: sezione)
     }
 
     // Il rettangolo della finestra in coordinate schermo, pronto da passare a

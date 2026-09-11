@@ -138,6 +138,17 @@ final class ParakeetTranscriber: Transcriber, @unchecked Sendable {
         old?.cancel()
     }
 
+    /// Dall'esterno: la cancellazione dal disco passa di qui prima di togliere
+    /// i file. Cancella anche il timer, altrimenti un ricarico potrebbe
+    /// riaprire i pesi fra lo scarico e la cancellazione.
+    func unloadNow() {
+        let old = idleBox.withLock { box -> Task<Void, Never>? in
+            let previous = box; box = nil; return previous
+        }
+        old?.cancel()
+        unload()
+    }
+
     private func unload() {
         managerBox.withLock { $0 = nil }
         Log.write("Parakeet unloaded (idle) — RAM freed")

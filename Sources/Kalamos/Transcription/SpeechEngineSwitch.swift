@@ -132,4 +132,13 @@ final class SpeechEngineSwitch: Transcriber, @unchecked Sendable {
 
     /// Stessa disciplina del vocabolario: al motore ATTIVO, non a tutti.
     func setFallbackLanguage(_ language: Language) { active.setFallbackLanguage(language) }
+
+    /// A TUTTI E DUE, ed è l'opposto delle due righe qui sopra di proposito: si
+    /// cancella dal disco il modello di un motore che non è quello attivo tanto
+    /// spesso quanto quello attivo, e chiedere lo scarico solo a chi è in linea
+    /// lascerebbe i pesi dell'altro aperti proprio nel caso che il bottone serve.
+    func unloadNow() {
+        whisper.unloadNow()
+        parakeet.unloadNow()
+    }
 }

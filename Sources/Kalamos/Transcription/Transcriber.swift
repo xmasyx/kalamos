@@ -49,12 +49,22 @@ protocol Transcriber: Sendable {
     /// nessun indizio ricavato dalle sue parole può salvarlo: serve una lingua
     /// decisa da fuori. Default no-op: la legge solo WhisperKit.
     func setFallbackLanguage(_ language: Language)
+
+    /// Molla adesso i pesi che tiene in memoria.
+    ///
+    /// Esiste per la cancellazione di un modello dal disco (11/09/2026): togliere
+    /// i file sotto una libreria che li sta ancora leggendo è togliere il
+    /// pavimento a chi ci cammina sopra. Lo scarico per inattività fa già la
+    /// stessa cosa, ma sul suo tempo, che è il tempo sbagliato quando qualcuno
+    /// ha appena premuto «Elimina».
+    func unloadNow()
 }
 
 extension Transcriber {
     func setModel(_ name: String) async {}
     func setVocabulary(_ terms: [String]) {}
     func setFallbackLanguage(_ language: Language) {}
+    func unloadNow() {}
 }
 
 /// No-model transcriber so the full pipeline (hotkey → audio → format →
