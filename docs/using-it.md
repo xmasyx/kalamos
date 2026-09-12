@@ -49,14 +49,15 @@ which of those is missing.
    whenever Kalamos is not recording, so it stays yours everywhere else.
 
 Everything you *do* lives in the menu-bar icon; everything you *decide* lives in
-**Preferences** (⌘, from the icon), in four sections — Dictation, Cleanup, Words &
-corrections, Advanced. Kalamos speaks Italian, English and French, and the
+**Preferences** (⌘, from the icon), in six sections — Dictation, Transcription,
+Models, Wave, Words & corrections, Advanced. Kalamos hears Italian, English,
+French and Russian; the app itself is written in the first three, and the
 language you pick on the first screen is the language of the whole app, menu
 included.
 
 | | |
 |---|---|
-| **Languages** | Italian, English, French — detected automatically |
+| **Languages** | Italian, English, French, Russian — detected automatically |
 | **AI cleanup** | punctuation, filler, false starts, self-corrections — on device |
 | **Translation** | dictate in one language, type in another |
 | **Edit Mode** | select text, hold a key, say "make it more formal" — it rewrites in place |
@@ -138,8 +139,8 @@ vediamo il punto di vista      →  Vediamo il punto di vista.  ← still the wo
 ```
 
 Same four letters, four different decisions, no LLM involved. English (*"period",
-"new paragraph", "question mark"*) and French (*"point", "nouveau paragraphe"*)
-work the same way. `Kalamos --selftest-format` runs these as assertions.
+"new paragraph", "question mark"*), French (*"point", "nouveau paragraphe"*) and
+Russian (*"точка", "новый абзац"*) work the same way. `Kalamos --selftest-format` runs these as assertions.
 
 
 ## Translation, on device
@@ -168,6 +169,20 @@ global shortcuts, so they work without opening anything:
 
 Control+Option rather than Command, because ⌘C belongs to macOS and an app that
 swallowed it globally would break copying everywhere.
+
+## Getting the gigabytes back
+
+Models are downloaded once and kept: the speech model is 1.5 GB, the punctuation
+model 1.1 GB, the cleanup model 1.8 or 4.3 GB depending on your Mac. On a machine
+with 256 GB of storage that adds up, and until now the only way to reclaim it was
+to find the right folder in the Finder.
+
+**Preferences → Models** lists every model Kalamos can download, with the size
+read from the disk, and a Delete button on the ones that are there. Deleting is
+not destructive in any lasting sense — the next time a model is needed it
+downloads again — and the confirmation says how much it frees and whether the
+model is the one in use right now. From a terminal, `Kalamos --models` prints the
+same list, which is useful for a Mac you are not sitting in front of.
 
 ## Making it yours
 

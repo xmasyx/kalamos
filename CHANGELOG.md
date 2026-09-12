@@ -5,6 +5,39 @@ it. Numbers here come from benchmarks in the repo or from real use, never from
 an estimate.
 
 
+## v1.7.0
+
+### Il russo si detta
+
+Quarta lingua, accanto a italiano, inglese e francese: si sceglie in Impostazioni → Trascrizione,
+come le altre. Anche «Automatico» adesso la include. Nessuno dei due motori ha dovuto cambiare:
+Whisper large-v3-turbo è multilingue, mentre il modello di Parakeet porta 25 lingue europee col
+cirillico nel suo vocabolario.
+
+Quello che è cambiato sta nei posti dove «tre lingue latine» era un'assunzione. Il riconoscimento
+di lingua adesso guarda **l'alfabeto** prima delle parole: per il russo il cirillico è una prova
+più forte di qualunque lista di parole-spia, su una frase di qualunque lunghezza. Sotto il 60%
+di lettere cirilliche non scatta, così una frase italiana che cita due parole russe resta
+italiana. «точка» e «запятая» passano dalla guardia contestuale come «punto» e «virgola»:
+«точка зрения» è «punto di vista», non un punto.
+
+L'interfaccia dell'app resta in tre lingue. Offrire un menu in russo che esce in inglese sarebbe
+una promessa che l'app non può mantenere.
+
+### Quanto pesa ogni modello, col bottone che lo butta
+
+Impostazioni → **Modelli**. Ogni modello con la sua dimensione **letta dal disco**, lo stato, e
+«Elimina» su quelli presenti. Prima di questa pagina l'unico modo di recuperare i giga che l'app
+aveva scaricato era cercare la cartella giusta nel Finder.
+
+La conferma dice quanti byte libera e, se il modello è quello in uso, che verrà riscaricato alla
+prossima dettatura. Il modello viene tolto dalla memoria prima che i suoi file vengano cancellati.
+La cancellazione accetta solo i tre sottoalberi dei modelli: nella stessa cartella di supporto
+vivono anche le tue dettature registrate, e una radice scritta larga le avrebbe messe dietro lo
+stesso bottone.
+
+`Kalamos --models` stampa la stessa lista da terminale, per un Mac che non hai davanti.
+
 ## v1.6.2
 
 ### Identità di firma nuova

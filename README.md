@@ -210,9 +210,11 @@ Command Line Tools.
 
 ## Status
 
-Working, and used daily by its author. Not code-signed or notarized, hence the
-quarantine step. Three interface languages so far; adding one is mostly a matter of
-teaching it that language's Whisper hallucinations and self-correction markers.
+Working, and used daily by its author. Signed with a local identity but not
+notarized, hence the quarantine step. It hears four languages — Italian, English,
+French and Russian — and its own interface is written in the first three; adding a
+dictation language is mostly a matter of teaching it that language's Whisper
+hallucinations and self-correction markers.
 
 Bug reports and pull requests are welcome. For a cleanup problem, attach the
 `--doctor` output and what you said versus what you got.
