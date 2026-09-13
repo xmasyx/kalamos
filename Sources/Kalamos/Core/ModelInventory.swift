@@ -164,6 +164,46 @@ enum ModelInventory {
         models.reduce(0) { $0 + $1.bytes }
     }
 
+    // MARK: - I gruppi della pagina
+
+    /// Un gruppo della pagina «Modelli», cioè un mestiere.
+    ///
+    /// Nasce il 13/09/2026 dalla sua richiesta: nove righe tutte uguali
+    /// costringevano a leggere il sottotitolo di ognuna per sapere a cosa
+    /// servisse. I mestieri sono tre: chi ti ascolta, chi mette la punteggiatura,
+    /// chi ripulisce e traduce. Gli ultimi due stanno sotto «Rifinitura» perché
+    /// lavorano entrambi sul testo DOPO la trascrizione.
+    struct Shelf: Sendable, Equatable, Identifiable {
+        enum Kind: String, Sendable, CaseIterable {
+            case transcription, punctuation, cleanup
+            var isRefinement: Bool { self != .transcription }
+        }
+
+        let kind: Kind
+        let models: [StoredModel]
+        var id: String { kind.rawValue }
+        var bytes: UInt64 { ModelInventory.totalBytes(models) }
+    }
+
+    static func kind(of family: StoredModel.Family) -> Shelf.Kind {
+        switch family {
+        case .speech, .parakeet: return .transcription
+        case .punctuation:       return .punctuation
+        case .cleanup:           return .cleanup
+        }
+    }
+
+    /// I modelli nei tre gruppi, nell'ordine della pagina. Dentro un gruppo resta
+    /// l'ordine dell'inventario, che è quello dei selettori in Trascrizione: le
+    /// due pagine non devono elencare le stesse cose in due ordini diversi.
+    /// Un gruppo vuoto non esce, perché un'intestazione senza righe è un buco.
+    static func shelves(_ models: [StoredModel]) -> [Shelf] {
+        Shelf.Kind.allCases.compactMap { k in
+            let inside = models.filter { kind(of: $0.family) == k }
+            return inside.isEmpty ? nil : Shelf(kind: k, models: inside)
+        }
+    }
+
     // MARK: - La cancellazione
 
     enum DeleteError: Error, Equatable {

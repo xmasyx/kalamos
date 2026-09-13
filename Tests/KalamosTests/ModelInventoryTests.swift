@@ -164,4 +164,46 @@ struct ModelInventoryListingTests {
                                          cleanupModelID: ModelCatalog.cleanup[0].id, formatterMode: .localLLM)
         #expect(modello.first { $0.id == ModelCatalog.cleanup[0].id }?.selected == true)
     }
+
+    /// La pagina divisa conta le stesse righe della lista piatta: ogni modello in
+    /// un gruppo, e in uno solo.
+    @Test func everyModelLandsInExactlyOneShelf() {
+        let models = ModelInventory.all(engine: .whisper, speechModelID: ModelCatalog.speech[0].id,
+                                        cleanupModelID: ModelCatalog.cleanup[0].id, formatterMode: .adaptive)
+        let shelves = ModelInventory.shelves(models)
+        #expect(shelves.map(\.kind) == [.transcription, .punctuation, .cleanup])
+        let ids = shelves.flatMap { $0.models.map(\.id) }
+        #expect(ids.count == models.count)
+        #expect(Set(ids) == Set(models.map(\.id)))
+    }
+
+    /// Il gruppo lo decide il mestiere, e l'ordine dentro il gruppo resta quello
+    /// dei selettori.
+    @Test func theShelvesFollowTheJobNotTheList() {
+        let shelves = ModelInventory.shelves(
+            ModelInventory.all(engine: .parakeet, speechModelID: ModelCatalog.speech[0].id,
+                               cleanupModelID: ModelCatalog.cleanup[0].id, formatterMode: .localLLM))
+        let ascolto = shelves.first { $0.kind == .transcription }?.models ?? []
+        #expect(ascolto.allSatisfy { $0.family == .speech || $0.family == .parakeet })
+        #expect(ascolto.prefix(ModelCatalog.speech.count).map(\.id) == ModelCatalog.speech.map(\.id))
+        #expect(ascolto.count == ModelCatalog.speech.count + 1)
+
+        let rifinitura = shelves.filter(\.kind.isRefinement).flatMap(\.models)
+        #expect(rifinitura.allSatisfy { $0.family == .cleanup || $0.family == .punctuation })
+        #expect(shelves.first { $0.kind == .cleanup }?.models.map(\.id) == ModelCatalog.cleanup.map(\.id))
+    }
+
+    /// Un gruppo senza modelli non esce, e il peso di un gruppo è la somma delle
+    /// sue righe.
+    @Test func anEmptyShelfIsDroppedAndBytesAddUp() {
+        let cartella = [URL(fileURLWithPath: "/tmp/kalamos-finto")]
+        let a = StoredModel(id: "a", title: "A", role: "", family: .speech,
+                            folders: cartella, bytes: 3, selected: false)
+        let b = StoredModel(id: "b", title: "B", role: "", family: .parakeet,
+                            folders: cartella, bytes: 4, selected: true)
+        let shelves = ModelInventory.shelves([a, b])
+        #expect(shelves.map(\.kind) == [.transcription])
+        #expect(shelves.first?.bytes == 7)
+        #expect(shelves.first?.bytes == ModelInventory.totalBytes([a, b]))
+    }
 }

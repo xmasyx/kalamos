@@ -11,6 +11,12 @@ import SwiftUI
 /// lavoro che porta qui è «cosa occupa spazio e cosa butto», che riguarda tutti i
 /// modelli insieme e non quello che stai scegliendo in quel momento.
 ///
+/// **Divisa per mestiere dal 13/09/2026**, sua richiesta: nove righe uguali con
+/// un sottotitolo ciascuna («ascolta», «ripulisce e traduce») facevano leggere
+/// ogni riga per capire a cosa servisse. Adesso lo dicono i gruppi, Trascrizione
+/// e Rifinitura, e la riga porta solo nome, peso e bottone. Il totale sta in
+/// cima e grande, perché è la domanda con cui si apre questa pagina.
+///
 /// Quello che la pagina legge è lo STATO VIVO, non la bozza: si cancella la
 /// realtà sul disco, non quello che il pannello sta per applicare.
 struct ModelsSection: View {
@@ -24,30 +30,48 @@ struct ModelsSection: View {
     @State private var errore: String?
 
     var body: some View {
-        PrefRow(title: L.t("Modelli sul disco", "Models on disk", "Modèles sur le disque"),
-                note: L.t("Ogni modello si scarica una volta e resta. Quelli che non usi si possono eliminare per liberare spazio: al prossimo uso Kalamos li riscarica da solo.",
-                          "Each model downloads once and stays. The ones you do not use can be deleted to free space: Kalamos downloads them again by itself when next needed.",
-                          "Chaque modèle se télécharge une fois et reste. Ceux que vous n’utilisez pas peuvent être supprimés : Kalamos les retéléchargera au besoin.")) {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(models) { riga($0) }
+        let shelves = ModelInventory.shelves(models)
+        let rifinitura = shelves.filter(\.kind.isRefinement)
 
-                if let errore {
-                    Text(errore)
-                        .font(Theme.font(11.5))
-                        .foregroundStyle(.red)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+        VStack(alignment: .leading, spacing: 28) {
+            testa
 
-                Divider().padding(.vertical, 2)
-                HStack {
-                    Text(L.t("In tutto", "In total", "Au total"))
-                        .font(Theme.font(12.5, .medium))
-                    Spacer(minLength: 12)
-                    Text(L.byte(Int(ModelInventory.totalBytes(models))))
-                        .font(Theme.font(12.5, .medium))
-                        .monospacedDigit()
+            if let ascolto = shelves.first(where: { $0.kind == .transcription }) {
+                gruppo(titolo: L.t("Trascrizione", "Transcription", "Transcription"),
+                       mestiere: L.t("chi ti ascolta", "what hears you", "ce qui vous écoute"),
+                       byte: ascolto.bytes) {
+                    righe(ascolto.models)
                 }
-                .foregroundStyle(Theme.ink)
+            }
+
+            if !rifinitura.isEmpty {
+                gruppo(titolo: L.t("Rifinitura", "Refinement", "Finition"),
+                       mestiere: L.t("cosa succede al testo dopo", "what happens to the text next",
+                                     "ce qui arrive au texte ensuite"),
+                       byte: ModelInventory.totalBytes(rifinitura.flatMap(\.models))) {
+                    VStack(alignment: .leading, spacing: 20) {
+                        ForEach(rifinitura) { shelf in
+                            // Il sottogruppo ha il suo filetto sotto il nome, come
+                            // il gruppo: senza, le sue righe si leggevano come testo
+                            // appoggiato e non come tabella (foto del 13/09).
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(nome(shelf.kind))
+                                    .font(Theme.font(11.5, .medium))
+                                    .foregroundStyle(Theme.inkFaded)
+                                Rectangle().fill(Theme.rule).frame(height: 1)
+                                righe(shelf.models)
+                            }
+                        }
+                    }
+                    .padding(.top, 8)
+                }
+            }
+
+            if let errore {
+                Text(errore)
+                    .font(Theme.font(11.5))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .onAppear(perform: refresh)
@@ -62,26 +86,124 @@ struct ModelsSection: View {
         }
     }
 
-    // MARK: - Una riga
+    // MARK: - La testa
+
+    /// Titolo e nota a sinistra, il totale a destra. Il numero è l'unica cosa
+    /// grande della pagina: tutto il resto sta a 11-12,5 punti, così l'occhio
+    /// arriva lì prima che altrove.
+    private var testa: some View {
+        HStack(alignment: .top, spacing: 28) {
+            VStack(alignment: .leading, spacing: 7) {
+                Text(L.t("Modelli sul disco", "Models on disk", "Modèles sur le disque"))
+                    .font(Theme.font(13.5, .semibold))
+                    .foregroundStyle(Theme.ink)
+                Text(L.t("Ogni modello si scarica una volta e resta. Quelli che non usi si possono eliminare per liberare spazio: al prossimo uso Kalamos li riscarica da solo.",
+                         "Each model downloads once and stays. The ones you do not use can be deleted to free space: Kalamos downloads them again by itself when next needed.",
+                         "Chaque modèle se télécharge une fois et reste. Ceux que vous n’utilisez pas peuvent être supprimés : Kalamos les retéléchargera au besoin."))
+                    .font(Theme.font(11.5))
+                    .foregroundStyle(Theme.inkFaded)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(L.byte(Int(ModelInventory.totalBytes(models))))
+                    .font(Theme.font(34, .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .fixedSize()
+                Text(L.t("in tutto", "in total", "au total"))
+                    .font(Theme.font(11))
+                    .foregroundStyle(Theme.inkFaded)
+            }
+        }
+    }
+
+    // MARK: - Un gruppo
 
     /// Le due colonne di destra. Numeri, non proporzioni: la riga più lunga è
     /// «non scaricato», e una colonna che la tronca sarebbe una riga che mente.
     private static let colonnaPeso: CGFloat = 96
     private static let colonnaBottone: CGFloat = 84
+    private static let spazio: CGFloat = 10
+    /// Alta quanto il bottone con un po' d'aria, e uguale per tutte: una riga
+    /// senza bottone più bassa delle altre farebbe ballare i filetti.
+    private static let altezzaRiga: CGFloat = 34
+
+    /// Intestazione in maiuscoletto col mestiere accanto, il peso del gruppo in
+    /// colonna con i pesi delle righe, e un filetto più scuro di quelli fra le
+    /// righe, così il gruppo si stacca senza bisogno di un riquadro.
+    private func gruppo<Content: View>(titolo: String, mestiere: String, byte: UInt64,
+                                       @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(titolo.uppercased())
+                    .font(Theme.font(11, .semibold))
+                    .tracking(0.9)
+                    .foregroundStyle(Theme.ink)
+                Text(mestiere)
+                    .font(Theme.font(11.5))
+                    .foregroundStyle(Theme.inkFaded)
+                    .lineLimit(1)
+                Spacer(minLength: 12)
+                Text(byte > 0 ? L.byte(Int(byte))
+                              : L.t("niente sul disco", "nothing on disk", "rien sur le disque"))
+                    .font(Theme.font(11.5, .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.inkFaded)
+                    .lineLimit(1)
+                    .fixedSize()
+                    // Stessa colonna dei pesi, non dei bottoni.
+                    .padding(.trailing, Self.colonnaBottone + Self.spazio)
+            }
+            Rectangle().fill(Theme.ink.opacity(0.3)).frame(height: 1)
+            content()
+        }
+    }
+
+    private func nome(_ kind: ModelInventory.Shelf.Kind) -> String {
+        switch kind {
+        case .transcription: return L.t("Trascrizione", "Transcription", "Transcription")
+        case .punctuation:   return L.t("Punteggiatura", "Punctuation", "Ponctuation")
+        case .cleanup:       return L.t("Pulizia e traduzione", "Cleanup and translation",
+                                        "Nettoyage et traduction")
+        }
+    }
+
+    /// Una tabella a filetti: un filo fra una riga e l'altra, niente riquadri.
+    private func righe(_ elenco: [StoredModel]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(elenco.enumerated()), id: \.element.id) { indice, model in
+                if indice > 0 {
+                    Rectangle().fill(Theme.rule).frame(height: 1)
+                }
+                riga(model)
+            }
+        }
+    }
+
+    // MARK: - Una riga
 
     @ViewBuilder
     private func riga(_ model: StoredModel) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(model.title)
-                    .font(Theme.font(12.5, .medium))
-                    .foregroundStyle(Theme.ink)
-                Text(model.selected
-                     ? L.t("\(model.role) · in uso adesso", "\(model.role) · in use now",
-                           "\(model.role) · utilisé maintenant")
-                     : model.role)
-                    .font(Theme.font(11))
-                    .foregroundStyle(Theme.inkFaded)
+        HStack(alignment: .center, spacing: Self.spazio) {
+            // Un modello che non c'è sta in tono tenue: l'occhio cade su quello
+            // che occupa spazio davvero.
+            Text(model.title)
+                .font(Theme.font(12.5, .medium))
+                .foregroundStyle(model.isOnDisk ? Theme.ink : Theme.inkFaded)
+                .lineLimit(1)
+            if model.selected {
+                // L'unico blu della pagina fuori dai bottoni, e marca una cosa
+                // sola: quale modello Kalamos usa adesso.
+                HStack(spacing: 5) {
+                    Circle().fill(Theme.pen).frame(width: 6, height: 6)
+                    Text(L.t("in uso adesso", "in use now", "utilisé maintenant"))
+                        .font(Theme.font(11, .medium))
+                        .foregroundStyle(Theme.pen)
+                        .lineLimit(1)
+                }
+                .fixedSize()
             }
             Spacer(minLength: 12)
             // **Due colonne a larghezza fissa, e il posto del bottone resta
@@ -108,6 +230,7 @@ struct ModelsSection: View {
                 Color.clear.frame(width: Self.colonnaBottone, height: 1)
             }
         }
+        .frame(minHeight: Self.altezzaRiga)
     }
 
     /// La domanda dice **quanto** si libera e, se il modello serve adesso, che
