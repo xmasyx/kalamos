@@ -521,6 +521,40 @@ struct PrefButton: View {
     }
 }
 
+/// Lo stesso bottone di `PrefButton`, con un simbolo al posto della parola.
+///
+/// Sua richiesta del 14/09/2026 sulla pagina Modelli: una colonna di «Elimina» e
+/// «Scarica» ripetuti su nove righe si leggeva come testo, e il gesto è così
+/// comune che il cestino e la freccia lo dicono prima della parola. La parola
+/// però non sparisce: resta nel suggerimento al passaggio del mouse e
+/// nell'etichetta di accessibilità, perché un simbolo senza nome non lo trova né
+/// VoiceOver né chi non l'ha mai visto.
+///
+/// Stessa carta, stesso raggio e stessa altezza del bottone a parole, e il
+/// riempimento sta DENTRO l'etichetta con la sua forma di collisione: si clicca
+/// tutto il quadrato, non solo il disegno.
+struct PrefIconButton: View {
+    let symbol: String
+    let label: String
+    let act: () -> Void
+
+    static let side: CGFloat = 32
+
+    var body: some View {
+        Button(action: act) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.pen)
+                .frame(width: Self.side, height: 27)
+                .background(RoundedRectangle(cornerRadius: 7).fill(Theme.penWash))
+                .contentShape(RoundedRectangle(cornerRadius: 7))
+        }
+        .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+}
+
 /// La cucitura fra la barra del titolo e la pagina.
 ///
 /// Sua osservazione del 2026-08-20: con `titlebarAppearsTransparent` la barra

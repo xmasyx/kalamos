@@ -161,13 +161,20 @@ final class WhisperKitTranscriber: Transcriber, @unchecked Sendable {
             // when the model is already on disk (above), and if the machine is
             // genuinely offline the HTTP call fails with a real network error,
             // which is a better answer than a silent no-op.
-            setenv("CI_DISABLE_NETWORK_MONITOR", "1", 1)
-            Self.report(.downloading(.speech, fraction: nil))
-            folder = try await WhisperKit.download(variant: modelName, downloadBase: base) { progress in
-                Self.report(.downloading(.speech, fraction: progress.fractionCompleted))
+            //
+            // Dentro `DownloadGate` (14/09/2026): la pagina Modelli può star
+            // scaricando proprio questa variante. Chi entra per secondo guarda
+            // di nuovo il disco, e quasi sempre trova il lavoro già fatto.
+            folder = try await DownloadGate.shared.exclusive(modelName) { () async throws -> URL in
+                if FileManager.default.fileExists(atPath: marker.path) { return cached }
+                setenv("CI_DISABLE_NETWORK_MONITOR", "1", 1)
+                Self.report(.downloading(.speech, fraction: nil))
+                let arrived = try await WhisperKit.download(variant: modelName, downloadBase: base) { progress in
+                    Self.report(.downloading(.speech, fraction: progress.fractionCompleted))
+                }
+                try Self.assertModelArrived(in: arrived, model: modelName)
+                return arrived
             }
-
-            try Self.assertModelArrived(in: folder, model: modelName)
         }
 
         Self.report(.loading(.speech))

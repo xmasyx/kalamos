@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FluidAudio)
+import FluidAudio
+#endif
 
 /// Un modello scaricato: dove sta, quanto pesa davvero sul disco, e se l'app lo
 /// userebbe adesso com'è configurata.
@@ -21,8 +24,13 @@ struct StoredModel: Identifiable, Sendable, Equatable {
     /// Con le impostazioni di adesso, questo modello serve. Cancellarlo non è un
     /// errore — si riscarica al prossimo uso — ma chi guarda deve saperlo prima.
     let selected: Bool
+    /// Ci sono i file che il motore carica. Dal 14/09/2026, col bottone
+    /// «Scarica»: un download interrotto lascia byte sul disco, e «qualche byte»
+    /// non è «scaricato». Il valore predefinito tiene validi i chiamanti di prima.
+    var complete: Bool = true
 
     var isOnDisk: Bool { bytes > 0 }
+    var isComplete: Bool { isOnDisk && complete }
 }
 
 /// Cosa Kalamos ha scaricato, quanto occupa, e come si butta.
@@ -126,15 +134,17 @@ enum ModelInventory {
                 id: choice.id, title: "Whisper \(choice.title)",
                 role: L.t("ascolta", "hears you", "écoute"),
                 family: .speech, folders: [folder], bytes: size(of: folder),
-                selected: engine == .whisper && speechModelID == choice.id))
+                selected: engine == .whisper && speechModelID == choice.id,
+                complete: isComplete(family: .speech, folder: folder)))
         }
 
-        if let parakeet = parakeetRoot?.appendingPathComponent("parakeet-tdt-0.6b-v3", isDirectory: true) {
+        if let parakeet = parakeetRoot?.appendingPathComponent(parakeetID, isDirectory: true) {
             out.append(StoredModel(
-                id: "parakeet-tdt-0.6b-v3", title: "Parakeet v3",
+                id: parakeetID, title: "Parakeet v3",
                 role: L.t("ascolta", "hears you", "écoute"),
                 family: .parakeet, folders: [parakeet], bytes: size(of: parakeet),
-                selected: engine == .parakeet))
+                selected: engine == .parakeet,
+                complete: isComplete(family: .parakeet, folder: parakeet)))
         }
 
         for choice in ModelCatalog.cleanup {
@@ -144,17 +154,19 @@ enum ModelInventory {
                 role: L.t("ripulisce e traduce", "cleans up and translates", "nettoie et traduit"),
                 family: .cleanup, folders: [folder], bytes: size(of: folder),
                 selected: cleanupModelID == choice.id
-                    && (formatterMode == .localLLM || formatterMode == .adaptive)))
+                    && (formatterMode == .localLLM || formatterMode == .adaptive),
+                complete: isComplete(family: .cleanup, folder: folder)))
         }
 
         // Modello e tokenizer stanno nella stessa cartella di revisione, per
         // costruzione (`PunctuationModel.puntoBase`), quindi si buttano insieme.
         let punct = PunctuationModel.modelDir.deletingLastPathComponent()
         out.append(StoredModel(
-            id: "punctuation", title: L.t("Punteggiatura veloce", "Fast punctuation", "Ponctuation rapide"),
+            id: punctuationID, title: L.t("Punteggiatura veloce", "Fast punctuation", "Ponctuation rapide"),
             role: L.t("mette punti e virgole", "places periods and commas", "place points et virgules"),
             family: .punctuation, folders: [punct], bytes: size(of: punct),
-            selected: formatterMode == .adaptive))
+            selected: formatterMode == .adaptive,
+            complete: isComplete(family: .punctuation, folder: punct)))
 
         return out
     }
@@ -201,6 +213,80 @@ enum ModelInventory {
         Shelf.Kind.allCases.compactMap { k in
             let inside = models.filter { kind(of: $0.family) == k }
             return inside.isEmpty ? nil : Shelf(kind: k, models: inside)
+        }
+    }
+
+    // MARK: - Completo, e quanto pesa prima di arrivare
+
+    /// Gli id che non vengono da un catalogo. Sono anche le chiavi del
+    /// `DownloadGate`, quindi motore e pagina li devono leggere da qui.
+    static let parakeetID = "parakeet-tdt-0.6b-v3"
+    static let punctuationID = "punctuation"
+
+    /// Ci sono i file che il motore carica. Una cartella con dentro qualche byte
+    /// non basta: è la forma di un download interrotto.
+    static func isComplete(family: StoredModel.Family, folder: URL) -> Bool {
+        switch family {
+        case .speech:      return isWhisperComplete(folder)
+        case .cleanup:     return isMLXComplete(folder)
+        case .punctuation: return PunctuationModel.isDownloaded
+        case .parakeet:
+            #if canImport(FluidAudio)
+            return AsrModels.modelsExist(at: folder, version: .v3)
+            #else
+            return FileManager.default.fileExists(atPath: folder.appendingPathComponent("config.json").path)
+            #endif
+        }
+    }
+
+    /// I tre pezzi che WhisperKit carica. Lo hub sposta un file al suo posto
+    /// solo quando è arrivato intero (il parziale sta in `.cache`), quindi la
+    /// presenza di un file è la prova che quel file è finito.
+    static func isWhisperComplete(_ folder: URL) -> Bool {
+        let fm = FileManager.default
+        let pieces = ["AudioEncoder.mlmodelc", "MelSpectrogram.mlmodelc", "TextDecoder.mlmodelc"]
+        let weighted = ["AudioEncoder.mlmodelc", "TextDecoder.mlmodelc"]
+        return pieces.allSatisfy {
+            fm.fileExists(atPath: folder.appendingPathComponent("\($0)/coremldata.bin").path)
+        } && weighted.allSatisfy {
+            fm.fileExists(atPath: folder.appendingPathComponent("\($0)/weights/weight.bin").path)
+        }
+    }
+
+    /// `config.json` più ogni file di pesi che l'indice nomina. Senza indice,
+    /// basta un `.safetensors`: i modelli piccoli ne hanno uno solo.
+    static func isMLXComplete(_ folder: URL) -> Bool {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: folder.appendingPathComponent("config.json").path) else { return false }
+        let index = folder.appendingPathComponent("model.safetensors.index.json")
+        if let data = fm.contents(atPath: index.path),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let map = json["weight_map"] as? [String: String] {
+            return Set(map.values).allSatisfy {
+                fm.fileExists(atPath: folder.appendingPathComponent($0).path)
+            }
+        }
+        let items = (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
+        return items.contains { $0.hasSuffix(".safetensors") }
+    }
+
+    /// Quanto pesa un modello quando è arrivato, per controllare lo spazio PRIMA
+    /// di partire. Misurati sul disco dove li abbiamo avuti (Turbo 1,6 GB,
+    /// Parakeet 483 MB, la punteggiatura dal suo manifesto), stimati per eccesso
+    /// gli altri: il controllo serve a non partire con 8 GB su un disco da 3, non
+    /// a misurare, e sbagliare in alto costa solo un rifiuto su un disco già pieno.
+    static func expectedBytes(for id: String) -> UInt64? {
+        switch id {
+        case "openai_whisper-base":                     return 200_000_000
+        case "openai_whisper-small":                    return 600_000_000
+        case "openai_whisper-large-v3-v20240930_turbo": return 1_700_000_000
+        case "openai_whisper-large-v3":                 return 3_300_000_000
+        case parakeetID:                                return 500_000_000
+        case "mlx-community/Qwen2.5-3B-Instruct-4bit":  return 1_900_000_000
+        case "mlx-community/Qwen2.5-7B-Instruct-4bit":  return 4_400_000_000
+        case "mlx-community/Qwen2.5-14B-Instruct-4bit": return 8_400_000_000
+        case punctuationID:                             return UInt64(PunctuationModel.totaleDownload)
+        default:                                        return nil
         }
     }
 

@@ -28,6 +28,9 @@ struct ModelsSection: View {
     @State private var candidate: StoredModel?
     @State private var working = false
     @State private var errore: String?
+    /// I download stanno nell'app, non qui: chiusa la finestra continuano, e
+    /// riaprendola questa pagina ritrova la percentuale.
+    @ObservedObject private var downloads = ModelDownloads.shared
 
     var body: some View {
         let shelves = ModelInventory.shelves(models)
@@ -73,8 +76,18 @@ struct ModelsSection: View {
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let failure = downloads.failure {
+                let nome = models.first { $0.id == failure.modelID }?.title ?? failure.modelID
+                Text(L.t("\(nome) non è arrivato: \(failure.message). Quello che era già scaricato resta, e «Riprendi» riparte da lì.",
+                         "\(nome) did not arrive: \(failure.message). What was already downloaded stays, and «Resume» continues from there.",
+                         "\(nome) n’est pas arrivé : \(failure.message). Ce qui était déjà téléchargé reste, « Reprendre » repart de là."))
+                    .font(Theme.font(11.5))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .onAppear(perform: refresh)
+        .onChange(of: downloads.finished) { refresh() }
         .alert(candidate.map(\.title) ?? "",
                isPresented: Binding(get: { candidate != nil },
                                     set: { if !$0 { candidate = nil } }),
@@ -124,7 +137,8 @@ struct ModelsSection: View {
     /// Le due colonne di destra. Numeri, non proporzioni: la riga più lunga è
     /// «non scaricato», e una colonna che la tronca sarebbe una riga che mente.
     private static let colonnaPeso: CGFloat = 96
-    private static let colonnaBottone: CGFloat = 84
+    /// Un quadrato: dal 14/09 la colonna porta icone, non parole.
+    private static let colonnaBottone: CGFloat = PrefIconButton.side
     private static let spazio: CGFloat = 10
     /// Alta quanto il bottone con un po' d'aria, e uguale per tutte: una riga
     /// senza bottone più bassa delle altre farebbe ballare i filetti.
@@ -212,25 +226,67 @@ struct ModelsSection: View {
             // colonna di numeri che zigzaga si legge come un difetto di
             // impaginazione — la stessa lezione dei tre bottoni del corpus, dove
             // solo la fotografia del pannello intero l'ha resa visibile.
-            Text(model.isOnDisk
-                 ? L.byte(Int(model.bytes))
-                 : L.t("non scaricato", "not downloaded", "non téléchargé"))
+            let job = downloads.job?.modelID == model.id ? downloads.job : nil
+            Text(stato(model, job: job))
                 .font(Theme.font(12))
-                .foregroundStyle(Theme.inkFaded)
+                .foregroundStyle(job != nil ? Theme.pen : Theme.inkFaded)
                 .monospacedDigit()
                 .lineLimit(1)
                 .frame(width: Self.colonnaPeso, alignment: .trailing)
-            if model.isOnDisk {
-                // La larghezza va DENTRO `PrefButton`: da fuori il `.frame` è
-                // ignorato, perché l'etichetta ha già `fixedSize`.
-                PrefButton(title: L.t("Elimina", "Delete", "Supprimer"),
-                           width: Self.colonnaBottone) { candidate = model }
+            // Icone e non parole (sua richiesta, 14/09): cestino, freccia in giù,
+            // e la × per fermare un download. La parola resta nel suggerimento.
+            if let job {
+                PrefIconButton(symbol: "xmark",
+                               label: L.t("Annulla il download", "Cancel the download",
+                                          "Annuler le téléchargement")) { downloads.cancel() }
+                    .disabled(job.cancelling)
+                    .opacity(job.cancelling ? 0.45 : 1)
+            } else if model.isComplete {
+                PrefIconButton(symbol: "trash",
+                               label: L.t("Elimina dal disco", "Delete from disk",
+                                          "Supprimer du disque")) { candidate = model }
                     .disabled(working)
             } else {
-                Color.clear.frame(width: Self.colonnaBottone, height: 1)
+                // Un download alla volta: le altre frecce restano al loro posto
+                // ma spente, così la colonna non cambia forma.
+                PrefIconButton(symbol: "arrow.down",
+                               label: model.isOnDisk
+                                   ? L.t("Riprendi il download", "Resume the download", "Reprendre le téléchargement")
+                                   : L.t("Scarica", "Download", "Télécharger")) { scarica(model) }
+                    .disabled(downloads.job != nil || working)
+                    .opacity(downloads.job != nil ? 0.45 : 1)
             }
         }
         .frame(minHeight: Self.altezzaRiga)
+    }
+
+    /// La colonna del peso dice il peso quando il modello è intero, e il suo
+    /// stato quando non lo è: la percentuale mentre arriva, «incompleto» se un
+    /// download si è interrotto, «non scaricato» se non c'è niente.
+    private func stato(_ model: StoredModel, job: ModelDownloads.Job?) -> String {
+        if let job {
+            guard let fraction = job.fraction else { return L.t("in arrivo…", "starting…", "en cours…") }
+            return "\(Int((fraction * 100).rounded(.down)))%"
+        }
+        if model.isComplete { return L.byte(Int(model.bytes)) }
+        if model.isOnDisk { return L.t("incompleto", "incomplete", "incomplet") }
+        return L.t("non scaricato", "not downloaded", "non téléchargé")
+    }
+
+    private func scarica(_ model: StoredModel) {
+        errore = nil
+        switch downloads.start(model) {
+        case nil, .alreadyComplete?:
+            break
+        case .busy?:
+            errore = L.t("Un download alla volta: aspetta che finisca quello in corso.",
+                         "One download at a time: wait for the current one to finish.",
+                         "Un téléchargement à la fois : attendez la fin de celui en cours.")
+        case .noSpace(let needed, let free)?:
+            errore = L.t("\(model.title) non ci sta: servono circa \(L.byte(Int(needed))) e sul disco ne restano \(L.byte(Int(free))).",
+                         "\(model.title) does not fit: it needs about \(L.byte(Int(needed))) and the disk has \(L.byte(Int(free))) left.",
+                         "\(model.title) ne tient pas : il faut environ \(L.byte(Int(needed))), il reste \(L.byte(Int(free))).")
+        }
     }
 
     /// La domanda dice **quanto** si libera e, se il modello serve adesso, che

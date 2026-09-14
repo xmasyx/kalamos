@@ -1125,6 +1125,62 @@ if CommandLine.arguments.contains("--punct-download") {
     exit(0)
 }
 
+// `Kalamos --scarica-modello=<id> [--annulla-dopo=<secondi>]` — il bottone «Scarica»
+// della pagina Modelli, senza finestra. Stessa strada (`ModelDownloads.shared`),
+// stesso lucchetto, stessa pulizia all'annullamento: esiste perché la prova vera
+// di un download non si fa cliccando sullo schermo di chi usa il Mac. Stampa la
+// percentuale su stderr e alla fine lo stato letto dal disco: completo,
+// incompleto o assente.
+if let flag = CommandLine.arguments.first(where: { $0.hasPrefix("--scarica-modello=") }) {
+    let id = String(flag.dropFirst("--scarica-modello=".count))
+    let annullaDopo = CommandLine.arguments
+        .first { $0.hasPrefix("--annulla-dopo=") }
+        .flatMap { Double($0.dropFirst("--annulla-dopo=".count)) }
+    let sem = DispatchSemaphore(value: 0)
+    Task { @MainActor in
+        @MainActor func leggi() -> StoredModel? {
+            let state = AppState.shared
+            return ModelInventory.all(engine: state.speechEngine, speechModelID: state.whisperModel,
+                                      cleanupModelID: state.cleanupModelID,
+                                      formatterMode: state.formatterMode)
+                .first { $0.id == id }
+        }
+        guard let model = leggi() else {
+            FileHandle.standardError.write(Data("modello sconosciuto: \(id)\n".utf8))
+            exit(2)
+        }
+        let downloads = ModelDownloads.shared
+        if let rifiuto = downloads.start(model) {
+            FileHandle.standardError.write(Data("rifiutato: \(rifiuto)\n".utf8))
+            exit(3)
+        }
+        let stampa = Task { @MainActor in
+            while !Task.isCancelled {
+                if let f = downloads.job?.fraction {
+                    FileHandle.standardError.write(Data(String(format: "\r %3.0f%%", f * 100).utf8))
+                }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+        }
+        if let annullaDopo {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(annullaDopo))
+                FileHandle.standardError.write(Data("\nannullo\n".utf8))
+                downloads.cancel()
+            }
+        }
+        await downloads.waitUntilIdle()
+        stampa.cancel()
+        let dopo = leggi()
+        let verdetto = dopo?.isComplete == true ? "completo" : (dopo?.isOnDisk == true ? "incompleto" : "assente")
+        print("\n\(id): \(verdetto) · \(dopo?.bytes ?? 0) byte · \(model.folders[0].path)")
+        if let failure = downloads.failure { print("errore: \(failure.message)") }
+        sem.signal()
+    }
+    waitServicingMainActor(sem)
+    exit(0)
+}
+
 // `Kalamos --bench-l1 <items.json> --out <out.json> [--model <mlmodelc>] [--tokenizer <dir>]`
 // — le sole etichette del modello, sugli item del banco: il gate di equivalenza
 // con `risultati/l1c.json` (i campi `out` devono coincidere parola per parola).

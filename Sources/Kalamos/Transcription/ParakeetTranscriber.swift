@@ -59,6 +59,11 @@ final class ParakeetTranscriber: Transcriber, @unchecked Sendable {
             Self.report(.loading(.speech))
         } else {
             Self.report(.downloading(.speech, fraction: nil))
+            // Il download da solo, dentro il lucchetto condiviso con la pagina
+            // Modelli (14/09/2026); il caricamento qui sotto trova i file.
+            try await DownloadGate.shared.exclusive(ModelInventory.parakeetID) { () async throws -> Void in
+                if !Self.modelsAreOnDisk { _ = try await AsrModels.download(version: .v3) }
+            }
         }
         let models = try await AsrModels.downloadAndLoad(version: .v3)
         Self.report(.loading(.speech))

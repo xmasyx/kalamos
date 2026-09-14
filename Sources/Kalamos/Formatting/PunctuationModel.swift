@@ -143,10 +143,20 @@ actor PunctuationModel {
         return Avanzamento(frazione: frazione, scaricati: scaricati, totale: totale)
     }
 
+    /// Il download dentro il lucchetto condiviso con la pagina Modelli
+    /// (14/09/2026): la riga in Trascrizione e il bottone «Scarica» possono
+    /// partire insieme sugli stessi file.
+    static func download(progress: @escaping @Sendable (Avanzamento) -> Void) async throws {
+        try await DownloadGate.shared.exclusive(ModelInventory.punctuationID) { () async throws -> Void in
+            try await downloadFiles(progress: progress)
+        }
+    }
+
     /// Scarica i file del modello e quelli del tokenizer, uno per uno, e
     /// verifica la taglia. Un file già integro non si riscarica (riprendere
-    /// costa zero).
-    static func download(progress: @escaping @Sendable (Avanzamento) -> Void) async throws {
+    /// costa zero). **Senza lucchetto:** lo chiama solo chi il lucchetto lo tiene
+    /// già (`download` qui sopra, `ModelDownloads`).
+    static func downloadFiles(progress: @escaping @Sendable (Avanzamento) -> Void) async throws {
         // Il `tokenizer_config.json` entra nel conto con la taglia di upstream:
         // è quella che viaggia sulla rete.
         let totale = totaleDownload

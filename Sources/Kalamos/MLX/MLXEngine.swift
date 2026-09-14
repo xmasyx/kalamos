@@ -115,20 +115,26 @@ actor MLXEngine {
         // show another, for the rest of the session. Compare before installing.
         // (Gemini audit, 2026-07-31.)
         let requested = modelID
+        // The download on its own, inside the gate the Models page shares
+        // (2026-09-14): pressing «Scarica» there while this loads the same model
+        // would put two writers on the same files.
+        if !onDisk {
+            try await DownloadGate.shared.exclusive(requested) { () async throws -> Void in
+                let hub = HubApi(downloadBase: ModelStorage.base)
+                let configuration = LLMModelFactory.shared.configuration(id: requested)
+                _ = try await downloadModel(hub: hub, configuration: configuration) { progress in
+                    Self.report(.downloading(.cleanup, fraction: progress.fractionCompleted))
+                }
+            }
+        }
         let configuration = LLMModelFactory.shared.configuration(id: requested)
         let hub = HubApi(downloadBase: ModelStorage.base)
-        let loaded = try await LLMModelFactory.shared.loadContainer(hub: hub, configuration: configuration) { progress in
-            // "progressHandler only fires for actual downloads" is what this line
-            // used to say, and it is false: it fires while the cached model is
-            // read off the disk as well. So every relaunch overrode the `.loading`
-            // decided two lines above with `.downloading`, and the panel announced
-            // a download of a model that had been on this Mac for weeks. Reported
-            // 2026-08-02 — "it says it is downloading and nothing should be".
-            //
-            // `onDisk` was already computed and already right. Trust it.
-            guard !onDisk else { return }
-            Self.report(.downloading(.cleanup, fraction: progress.fractionCompleted))
-        }
+        // "progressHandler only fires for actual downloads" is what this line
+        // used to say, and it is false: it fires while the cached model is read
+        // off the disk as well, and the panel announced a download of a model
+        // that had been on this Mac for weeks (reported 2026-08-02). Since the
+        // download now happens above, everything this handler sees is reading.
+        let loaded = try await LLMModelFactory.shared.loadContainer(hub: hub, configuration: configuration) { _ in }
         guard modelID == requested else {
             Log.write("MLX: \(requested) finished loading but \(modelID) is now wanted — discarding")
             return try await load()
