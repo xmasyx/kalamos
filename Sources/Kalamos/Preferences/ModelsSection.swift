@@ -76,11 +76,11 @@ struct ModelsSection: View {
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let failure = downloads.failure {
-                let nome = models.first { $0.id == failure.modelID }?.title ?? failure.modelID
-                Text(L.t("\(nome) non è arrivato: \(failure.message). Quello che era già scaricato resta, e «Riprendi» riparte da lì.",
-                         "\(nome) did not arrive: \(failure.message). What was already downloaded stays, and «Resume» continues from there.",
-                         "\(nome) n’est pas arrivé : \(failure.message). Ce qui était déjà téléchargé reste, « Reprendre » repart de là."))
+            ForEach(models.filter { downloads.failures[$0.id] != nil }) { model in
+                let motivo = downloads.failures[model.id] ?? ""
+                Text(L.t("\(model.title) non è arrivato: \(motivo). Quello che era già scaricato resta, e la freccia riparte da lì.",
+                         "\(model.title) did not arrive: \(motivo). What was already downloaded stays, and the arrow continues from there.",
+                         "\(model.title) n’est pas arrivé : \(motivo). Ce qui était déjà téléchargé reste, la flèche repart de là."))
                     .font(Theme.font(11.5))
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
@@ -219,6 +219,15 @@ struct ModelsSection: View {
                 }
                 .fixedSize()
             }
+            if downloads.jobs[model.id]?.finishing == true {
+                // Sua richiesta del 14/09: i byte sono arrivati e il modello si
+                // sta preparando, e un 100% muto con la × sembrava bloccato.
+                Text(L.t("attendi un momento", "one moment", "un instant"))
+                    .font(Theme.font(11, .medium))
+                    .foregroundStyle(Theme.pen)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
             Spacer(minLength: 12)
             // **Due colonne a larghezza fissa, e il posto del bottone resta
             // anche quando il bottone non c'è.** Senza, i pesi si allineano al
@@ -226,7 +235,7 @@ struct ModelsSection: View {
             // colonna di numeri che zigzaga si legge come un difetto di
             // impaginazione — la stessa lezione dei tre bottoni del corpus, dove
             // solo la fotografia del pannello intero l'ha resa visibile.
-            let job = downloads.job?.modelID == model.id ? downloads.job : nil
+            let job = downloads.jobs[model.id]
             Text(stato(model, job: job))
                 .font(Theme.font(12))
                 .foregroundStyle(job != nil ? Theme.pen : Theme.inkFaded)
@@ -238,7 +247,7 @@ struct ModelsSection: View {
             if let job {
                 PrefIconButton(symbol: "xmark",
                                label: L.t("Annulla il download", "Cancel the download",
-                                          "Annuler le téléchargement")) { downloads.cancel() }
+                                          "Annuler le téléchargement")) { downloads.cancel(model.id) }
                     .disabled(job.cancelling)
                     .opacity(job.cancelling ? 0.45 : 1)
             } else if model.isComplete {
@@ -247,14 +256,13 @@ struct ModelsSection: View {
                                           "Supprimer du disque")) { candidate = model }
                     .disabled(working)
             } else {
-                // Un download alla volta: le altre frecce restano al loro posto
-                // ma spente, così la colonna non cambia forma.
+                // Ogni freccia resta accesa anche mentre un altro modello scarica:
+                // più download insieme, sua richiesta del 14/09.
                 PrefIconButton(symbol: "arrow.down",
                                label: model.isOnDisk
                                    ? L.t("Riprendi il download", "Resume the download", "Reprendre le téléchargement")
                                    : L.t("Scarica", "Download", "Télécharger")) { scarica(model) }
-                    .disabled(downloads.job != nil || working)
-                    .opacity(downloads.job != nil ? 0.45 : 1)
+                    .disabled(working)
             }
         }
         .frame(minHeight: Self.altezzaRiga)
@@ -276,16 +284,12 @@ struct ModelsSection: View {
     private func scarica(_ model: StoredModel) {
         errore = nil
         switch downloads.start(model) {
-        case nil, .alreadyComplete?:
+        case nil, .alreadyComplete?, .alreadyDownloading?:
             break
-        case .busy?:
-            errore = L.t("Un download alla volta: aspetta che finisca quello in corso.",
-                         "One download at a time: wait for the current one to finish.",
-                         "Un téléchargement à la fois : attendez la fin de celui en cours.")
         case .noSpace(let needed, let free)?:
-            errore = L.t("\(model.title) non ci sta: servono circa \(L.byte(Int(needed))) e sul disco ne restano \(L.byte(Int(free))).",
-                         "\(model.title) does not fit: it needs about \(L.byte(Int(needed))) and the disk has \(L.byte(Int(free))) left.",
-                         "\(model.title) ne tient pas : il faut environ \(L.byte(Int(needed))), il reste \(L.byte(Int(free))).")
+            errore = L.t("\(model.title) non ci sta: contando i download in corso servono circa \(L.byte(Int(needed))) e sul disco ne restano \(L.byte(Int(free))).",
+                         "\(model.title) does not fit: counting the downloads in progress it needs about \(L.byte(Int(needed))) and the disk has \(L.byte(Int(free))) left.",
+                         "\(model.title) ne tient pas : avec les téléchargements en cours il faut environ \(L.byte(Int(needed))), il reste \(L.byte(Int(free))).")
         }
     }
 

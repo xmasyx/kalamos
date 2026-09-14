@@ -1154,10 +1154,15 @@ if let flag = CommandLine.arguments.first(where: { $0.hasPrefix("--scarica-model
             FileHandle.standardError.write(Data("rifiutato: \(rifiuto)\n".utf8))
             exit(3)
         }
+        // La riga porta i secondi dall'inizio: una pipe accumula l'uscita e
+        // l'ora letta dopo mente, quella scritta qui no (riproduzione del 14/09).
+        let inizio = Date()
         let stampa = Task { @MainActor in
             while !Task.isCancelled {
-                if let f = downloads.job?.fraction {
-                    FileHandle.standardError.write(Data(String(format: "\r %3.0f%%", f * 100).utf8))
+                if let job = downloads.jobs[id], let f = job.fraction {
+                    let secondi = Date().timeIntervalSince(inizio)
+                    let coda = job.finishing ? " attendi un momento" : ""
+                    FileHandle.standardError.write(Data(String(format: "\r %6.1fs %3.0f%%%@", secondi, f * 100, coda).utf8))
                 }
                 try? await Task.sleep(for: .milliseconds(500))
             }
@@ -1166,15 +1171,16 @@ if let flag = CommandLine.arguments.first(where: { $0.hasPrefix("--scarica-model
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(annullaDopo))
                 FileHandle.standardError.write(Data("\nannullo\n".utf8))
-                downloads.cancel()
+                downloads.cancel(id)
             }
         }
         await downloads.waitUntilIdle()
         stampa.cancel()
         let dopo = leggi()
         let verdetto = dopo?.isComplete == true ? "completo" : (dopo?.isOnDisk == true ? "incompleto" : "assente")
-        print("\n\(id): \(verdetto) · \(dopo?.bytes ?? 0) byte · \(model.folders[0].path)")
-        if let failure = downloads.failure { print("errore: \(failure.message)") }
+        let durata = String(format: "%.1f", Date().timeIntervalSince(inizio))
+        print("\n\(id): \(verdetto) · \(dopo?.bytes ?? 0) byte · \(durata)s · \(model.folders[0].path)")
+        if let motivo = downloads.failures[id] { print("errore: \(motivo)") }
         sem.signal()
     }
     waitServicingMainActor(sem)
@@ -3142,6 +3148,34 @@ if let flag = CommandLine.arguments.first(where: { $0.hasPrefix("--scatta=") }),
             .first { $0.hasPrefix("--sezione=") }
             .flatMap { $0.split(separator: "=", maxSplits: 1).last.map(String.init) }
             .flatMap(PreferencesView.Section.init(rawValue:)) ?? .dictation
+        // `--download-finto=<id>:<frazione|pronto>[,<id>:…]` — righe a metà download
+        // nella pagina Modelli, senza rete. Uno scaricatore finto riporta la frazione
+        // (o «pronto», cioè la fase «attendi un momento») e poi aspetta per sempre.
+        // Esiste perché quello stato dura pochi secondi dal vivo, e una scritta che
+        // nessuno ha fotografato è una scritta che nessuno ha visto (14/09/2026).
+        if let finti = CommandLine.arguments.first(where: { $0.hasPrefix("--download-finto=") })?
+            .dropFirst("--download-finto=".count) {
+            let stati: [String: FetchProgress] = Dictionary(uniqueKeysWithValues: finti
+                .split(separator: ",")
+                .compactMap { voce -> (String, FetchProgress)? in
+                    guard let taglio = voce.lastIndex(of: ":") else { return nil }
+                    let id = String(voce[..<taglio])
+                    let valore = String(voce[voce.index(after: taglio)...])
+                    if valore == "pronto" { return (id, FetchProgress(fraction: 1, finishing: true)) }
+                    return Double(valore).map { (id, FetchProgress(fraction: $0, finishing: false)) }
+                })
+            ModelDownloads.shared = ModelDownloads(fetch: { model, progress in
+                if let stato = stati[model.id] { progress(stato) }
+                try await Task.sleep(for: .seconds(3600))
+            }, freeBytes: { .max })
+            let state = AppState.shared
+            for model in ModelInventory.all(engine: state.speechEngine, speechModelID: state.whisperModel,
+                                            cleanupModelID: state.cleanupModelID,
+                                            formatterMode: state.formatterMode)
+            where stati[model.id] != nil {
+                _ = ModelDownloads.shared.start(model)
+            }
+        }
         PreferencesWindow.shared.show(state: AppState.shared, actions: PreferencesActions(
             apply: { _ in }, isLaunchAtLogin: { false },
             showDiagnostics: {}, rerunOnboarding: {},
