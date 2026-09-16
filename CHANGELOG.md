@@ -5,6 +5,37 @@ it. Numbers here come from benchmarks in the repo or from real use, never from
 an estimate.
 
 
+## v1.8.0
+
+### I modelli si scaricano dalla pagina Modelli
+
+Nella 1.7.0 la pagina Modelli sapeva cancellare un modello ma non scaricarlo: per avere Parakeet
+bisognava sceglierlo e far partire una dettatura. Adesso ogni modello assente ha la freccia in giù,
+uno incompleto la stessa freccia per riprendere, e mentre scarica si vedono la percentuale e la ×
+per annullare. Il cestino ha preso il posto di «Elimina». Scaricare un modello non lo seleziona:
+si sceglie ancora in Trascrizione.
+
+Si possono scaricare più modelli insieme, uno per modello. Prima di partire l'app controlla lo
+spazio, contando anche quello che i download in corso devono ancora scrivere. Il download continua
+anche se chiudi la finestra. Annullare cancella la cartella parziale; un errore di rete invece
+lascia i byte arrivati, e la freccia riprende da lì.
+
+Provato dal binario installato: Whisper Base (150 MB, 24 s), Parakeet (491 MB, 38 s) e Qwen 3B
+(1,76 GB, 1 min 54 s) arrivano completi, e un annullamento a metà su tutti e tre non lascia file.
+
+### Parakeet non resta più fermo al 100%
+
+FluidAudio scarica Parakeet e poi lo compila per il Neural Engine, e la compilazione del
+codificatore dura circa 17 secondi. La barra arrivava al 100% alla fine del download e restava lì
+in silenzio. Adesso la percentuale segue solo il download, e dal 99% la riga dice «attendi un
+momento» fino alla fine.
+
+### La pagina divisa per mestiere
+
+Due gruppi, **Trascrizione** (i Whisper e Parakeet) e **Rifinitura** (punteggiatura, pulizia e
+traduzione), ognuno col suo peso sul disco, e il totale in cima.
+
+
 ## v1.7.0
 
 ### Il russo si detta
