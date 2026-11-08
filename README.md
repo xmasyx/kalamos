@@ -38,11 +38,14 @@ Kalamos --clean "the meeting is on tuesday at ten no wait wednesday at ten thirt
 ## Install
 
 ```sh
+brew trust xmasyx/tap      # once per Mac: Homebrew loads a third-party tap only after you trust it
 brew install --cask xmasyx/tap/kalamos
 xattr -dr com.apple.quarantine /Applications/Kalamos.app   # once: the app is not notarized
 ```
 
-The second line is needed once, because Kalamos is signed with the project's own certificate
+The first line is needed once per Mac: recent Homebrew refuses to load a cask from a tap that is not its own (`Refusing to load cask … from untrusted tap`) until you trust it, and it remembers the choice.
+
+The `xattr` line is needed once, because Kalamos is signed with the project's own certificate
 and not notarized by Apple: without it macOS refuses to open the app (System Settings → Privacy
 & Security → *Open Anyway* does the same thing). After that, Kalamos updates itself from its
 menu: choose **Check for updates…** and it runs `brew upgrade`, clears the flag on the new copy
