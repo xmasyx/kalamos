@@ -438,7 +438,9 @@ final class DictationController {
                 if repaired != text { Log.write("vocabulary: \"\(text)\" → \"\(repaired)\"") }
                 text = repaired
 
-                // I numeri in cifre, e SOLO su Parakeet.
+                // I numeri in cifre, e SOLO su Parakeet. Cohere Nano non ne ha
+                // bisogno: sulle 158 dettature scrive 52 numeri in cifre e 10 in
+                // lettere, come Whisper (55 e 8), contro i 43 e 17 di Parakeet (8/12/2026).
                 //
                 // Whisper scrive già «30%» da sé; Parakeet non ha una
                 // normalizzazione inversa per l'italiano e consegna «trenta per

@@ -52,7 +52,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let bothEngines = SpeechEngineSwitch(
             engine: state.speechEngine,
             whisper: WhisperKitTranscriber(modelName: state.whisperModel),
-            parakeet: ParakeetTranscriber())
+            parakeet: ParakeetTranscriber(),
+            cohere: CohereTranscriber())
         speechSwitch = bothEngines
         transcriber = bothEngines
         #elseif canImport(WhisperKit)

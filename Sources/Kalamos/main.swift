@@ -146,7 +146,7 @@ if let flagIndex = CommandLine.arguments.firstIndex(of: "--selftest-engine") {
     let args = CommandLine.arguments
     let path = flagIndex + 1 < args.count ? args[flagIndex + 1] : ""
     guard !path.isEmpty, !path.hasPrefix("--") else {
-        print("usage: Kalamos --selftest-engine <file.wav> [--engine whisper|parakeet] [--lang it|en|fr] [--ripeti N] [--prompt \"…\"]")
+        print("usage: Kalamos --selftest-engine <file.wav> [--engine whisper|parakeet|cohere] [--lang it|en|fr] [--ripeti N] [--prompt \"…\"]")
         exit(2)
     }
     let engineName = args.firstIndex(of: "--engine").flatMap {
@@ -265,6 +265,7 @@ if let flagIndex = CommandLine.arguments.firstIndex(of: "--selftest-engine") {
             switch engine {
             case .whisper: transcriber = whisper!
             case .parakeet: transcriber = ParakeetTranscriber()
+            case .cohere: transcriber = CohereTranscriber()
             }
             FileHandle.standardError.write(Data(
                 "motore: \(engine.rawValue) · \(samplesByClip.count) clip · \(repeats) passate · lingua \(forced?.rawValue ?? "auto") · prompt \(promptText == nil ? "spento" : "acceso")\n".utf8))
@@ -3034,6 +3035,12 @@ if let flag = CommandLine.arguments.first(where: { $0.hasPrefix("--scatta=") }),
         window.setFrameOrigin(NSPoint(x: 240, y: 420))
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    } else if let flag = CommandLine.arguments.first(where: { $0.hasPrefix("--pannello-download=") }) {
+        // `--pannello-download=<frazione>` — il pannello del download a quella percentuale, senza
+        // rete. Dal 2026-12-08, quando la sua scritta si è ridotta a una riga: dal vivo resta aperto
+        // pochi secondi, e una scritta che nessuno ha fotografato è una scritta che nessuno ha visto.
+        let frazione = flag.split(separator: "=", maxSplits: 1).last.flatMap { Double($0) }
+        DownloadPanel.shared.update(for: .downloading(.speech, fraction: frazione))
     } else if let flag = CommandLine.arguments.first(where: { $0 == "--correzione" || $0.hasPrefix("--correzione=") }) {
         let value = flag.split(separator: "=", maxSplits: 1).dropFirst().first.map(String.init) ?? ""
         let halves = value.split(separator: ">", maxSplits: 1).map(String.init)

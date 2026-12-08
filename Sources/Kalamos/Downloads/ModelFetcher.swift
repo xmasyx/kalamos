@@ -68,6 +68,13 @@ enum ModelFetcher {
             throw FetchError.unavailable(model.id)
             #endif
 
+        case .cohere:
+            #if canImport(FluidAudio) && canImport(Hub)
+            try await CohereTranscriber.download { progress(.bytes($0)) }
+            #else
+            throw FetchError.unavailable(model.id)
+            #endif
+
         case .cleanup:
             #if canImport(MLXLLM)
             let hub = HubApi(downloadBase: ModelStorage.base)

@@ -9,6 +9,7 @@ struct StoredModel: Identifiable, Sendable, Equatable {
     enum Family: String, Sendable, Equatable {
         case speech        // le varianti Whisper
         case parakeet
+        case cohere        // Cohere Transcribe 2.0 Nano, dal 2026-12-08
         case cleanup       // il modello MLX che ripulisce e traduce
         case punctuation   // il modello dedicato della punteggiatura veloce
     }
@@ -147,6 +148,14 @@ enum ModelInventory {
                 complete: isComplete(family: .parakeet, folder: parakeet)))
         }
 
+        let cohere = modelsRoot.appendingPathComponent(cohereRepo, isDirectory: true)
+        out.append(StoredModel(
+            id: cohereID, title: "Cohere Nano",
+            role: L.t("ascolta", "hears you", "écoute"),
+            family: .cohere, folders: [cohere], bytes: size(of: cohere),
+            selected: engine == .cohere,
+            complete: isComplete(family: .cohere, folder: cohere)))
+
         for choice in ModelCatalog.cleanup {
             let folder = modelsRoot.appendingPathComponent(choice.id, isDirectory: true)
             out.append(StoredModel(
@@ -199,7 +208,7 @@ enum ModelInventory {
 
     static func kind(of family: StoredModel.Family) -> Shelf.Kind {
         switch family {
-        case .speech, .parakeet: return .transcription
+        case .speech, .parakeet, .cohere: return .transcription
         case .punctuation:       return .punctuation
         case .cleanup:           return .cleanup
         }
@@ -222,6 +231,10 @@ enum ModelInventory {
     /// `DownloadGate`, quindi motore e pagina li devono leggere da qui.
     static let parakeetID = "parakeet-tdt-0.6b-v3"
     static let punctuationID = "punctuation"
+    static let cohereID = "cohere-transcribe-2.0-nano"
+    /// Dove lo hub mette lo snapshot, sotto `modelsRoot`. Scritto qui e non letto
+    /// da `CohereTranscriber` perché l'inventario deve compilare anche senza il motore.
+    static let cohereRepo = "FluidInference/cohere-transcribe-2.0-nano-coreml"
 
     /// Ci sono i file che il motore carica. Una cartella con dentro qualche byte
     /// non basta: è la forma di un download interrotto.
@@ -230,6 +243,7 @@ enum ModelInventory {
         case .speech:      return isWhisperComplete(folder)
         case .cleanup:     return isMLXComplete(folder)
         case .punctuation: return PunctuationModel.isDownloaded
+        case .cohere:      return isCohereComplete(folder)
         case .parakeet:
             #if canImport(FluidAudio)
             return AsrModels.modelsExist(at: folder, version: .v3)
@@ -251,6 +265,18 @@ enum ModelInventory {
         } && weighted.allSatisfy {
             fm.fileExists(atPath: folder.appendingPathComponent("\($0)/weights/weight.bin").path)
         }
+    }
+
+    /// I due modelli compilati e il vocabolario, cioè quello che `CoherePipeline.loadModels` apre.
+    static func isCohereComplete(_ folder: URL) -> Bool {
+        let fm = FileManager.default
+        let q8 = folder.appendingPathComponent("q8", isDirectory: true)
+        return ["cohere_encoder.mlmodelc/weights/weight.bin",
+                "cohere_encoder.mlmodelc/coremldata.bin",
+                "cohere_decoder_cache_external_v3.mlmodelc/weights/weight.bin",
+                "cohere_decoder_cache_external_v3.mlmodelc/coremldata.bin",
+                "vocab.json"]
+            .allSatisfy { fm.fileExists(atPath: q8.appendingPathComponent($0).path) }
     }
 
     /// `config.json` più ogni file di pesi che l'indice nomina. Senza indice,
@@ -282,6 +308,7 @@ enum ModelInventory {
         case "openai_whisper-large-v3-v20240930_turbo": return 1_700_000_000
         case "openai_whisper-large-v3":                 return 3_300_000_000
         case parakeetID:                                return 500_000_000
+        case cohereID:                                  return 560_000_000
         case "mlx-community/Qwen2.5-3B-Instruct-4bit":  return 1_900_000_000
         case "mlx-community/Qwen2.5-7B-Instruct-4bit":  return 4_400_000_000
         case "mlx-community/Qwen2.5-14B-Instruct-4bit": return 8_400_000_000

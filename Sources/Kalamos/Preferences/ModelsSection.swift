@@ -299,9 +299,12 @@ struct ModelsSection: View {
     private func domanda(_ model: StoredModel) -> String {
         let peso = L.byte(Int(model.bytes))
         if model.selected {
-            return L.t("Libera \(peso). È il modello che Kalamos usa adesso: la prossima volta che detti lo riscarica, e finché non è arrivato non puoi dettare.",
-                       "Frees \(peso). This is the model Kalamos uses now: it will download again the next time you dictate, and until it arrives you cannot dictate.",
-                       "Libère \(peso). C’est le modèle utilisé actuellement : il sera retéléchargé à la prochaine dictée.")
+            // La seconda frase dal 8/12/2026: lui aveva cancellato Turbo per far
+            // usare Parakeet, e Kalamos l'ha riscaricato alla dettatura dopo,
+            // perché il motore scelto era rimasto Whisper.
+            return L.t("Libera \(peso). È il modello che Kalamos usa adesso: la prossima volta che detti lo riscarica, e finché non è arrivato non puoi dettare. Per dettare con un altro motore, sceglilo in Trascrizione.",
+                       "Frees \(peso). This is the model Kalamos uses now: it will download again the next time you dictate, and until it arrives you cannot dictate. To dictate with another engine, pick it in Transcription.",
+                       "Libère \(peso). C’est le modèle utilisé actuellement : il sera retéléchargé à la prochaine dictée. Pour dicter avec un autre moteur, choisissez-le dans Transcription.")
         }
         return L.t("Libera \(peso). Se un giorno lo riselezioni, Kalamos lo riscarica da solo.",
                    "Frees \(peso). If you select it again one day, Kalamos downloads it by itself.",

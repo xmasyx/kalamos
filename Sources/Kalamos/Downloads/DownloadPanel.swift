@@ -134,35 +134,23 @@ private struct DownloadPanelView: View {
             .progressViewStyle(.linear)
             .tint(Theme.pen)
 
-            HStack(spacing: 6) {
-                Text(percentage)
-                    .font(Theme.font(12, .medium))
-                    .foregroundStyle(Theme.pen)
-                    .monospacedDigit()
-                Text(L.t("si scarica una volta sola, poi resta sul tuo Mac",
-                         "it downloads once, then stays on your Mac",
-                         "il se télécharge une fois, puis reste sur votre Mac"))
-                    .font(Theme.font(11.5))
-                    .foregroundStyle(Theme.inkFaded)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            // Solo la percentuale (sua richiesta, 8/12/2026: «basterebbe scrivere
+            // unicamente download del modello in corso, senza altre parole»).
+            Text(percentage)
+                .font(Theme.font(12, .medium))
+                .foregroundStyle(Theme.pen)
+                .monospacedDigit()
         }
         .padding(18)
         .frame(width: 320, alignment: .leading)
         .background(Theme.paper)
     }
 
+    /// Una riga sola, uguale per ogni modello (sua richiesta, 8/12/2026).
     private var title: String {
-        switch progress.kind {
-        case .cleanup:
-            return L.t("Scarico il modello che sistema il testo",
-                       "Downloading the model that tidies your text",
-                       "Téléchargement du modèle qui corrige le texte")
-        case .speech:
-            return L.t("Scarico il modello che ti ascolta",
-                       "Downloading the model that hears you",
-                       "Téléchargement du modèle qui vous écoute")
-        }
+        L.t("Download del modello in corso",
+            "Downloading the model",
+            "Téléchargement du modèle en cours")
     }
 
     private var percentage: String {

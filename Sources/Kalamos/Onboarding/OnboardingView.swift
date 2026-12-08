@@ -359,6 +359,11 @@ struct OnboardingView: View {
             return ("Whisper Turbo", t("1,5 GB, scaricati una volta sola",
                                        "1.5 GB, downloaded once",
                                        "1,5 Go, téléchargés une seule fois"))
+        // La raccomandazione non la propone mai (8/12/2026); il ramo c'è perché lo switch è esaustivo.
+        case (.cohere, _):
+            return ("Cohere Nano", t("519 MB, scaricati una volta sola",
+                                     "519 MB, downloaded once",
+                                     "519 Mo, téléchargés une seule fois"))
         }
     }
 

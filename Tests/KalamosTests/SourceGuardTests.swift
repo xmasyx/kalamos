@@ -53,8 +53,11 @@ import Testing
         // `WhisperCppTranscriber.swift` è stato in questa lista dal 2026-08-05 al
         // 2026-08-19, quando il motore è uscito: scaricava 1,62 GB di pesi GGML al
         // primo uso, ed era qui per la stessa ragione di Parakeet.
+        //
+        // `CohereTranscriber.swift` dal 2026-12-08: scarica 519 MB al primo uso.
         let allowed: Set<String> = [
             "MLXEngine.swift", "WhisperKitTranscriber.swift", "ParakeetTranscriber.swift",
+            "CohereTranscriber.swift",
         ]
         var producers: Set<String> = []
         for file in try Self.swiftFiles() where file.text.contains("report(.downloading") {

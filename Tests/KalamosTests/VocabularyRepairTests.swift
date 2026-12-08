@@ -193,7 +193,8 @@ import Testing
     }
 
     private func make(_ engine: SpeechEngine) -> SpeechEngineSwitch {
-        SpeechEngineSwitch(engine: engine, whisper: Named("whisper"), parakeet: Named("parakeet"))
+        SpeechEngineSwitch(engine: engine, whisper: Named("whisper"), parakeet: Named("parakeet"),
+                           cohere: Named("cohere"))
     }
 
     @Test func itAsksTheEngineYouChose() async throws {
@@ -205,6 +206,11 @@ import Testing
         out = try await s.transcribe([], allowedLanguages: [.italian], forced: nil)
         #expect(out.text == "parakeet")
         #expect(s.engine == .parakeet)
+
+        s.use(.cohere)
+        out = try await s.transcribe([], allowedLanguages: [.italian], forced: nil)
+        #expect(out.text == "cohere")
+        #expect(s.engine == .cohere)
 
         s.use(.whisper)
         out = try await s.transcribe([], allowedLanguages: [.italian], forced: nil)

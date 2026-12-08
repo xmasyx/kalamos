@@ -114,6 +114,8 @@ extension Recommendation {
             switch engine {
             case .whisper:    engineBytes = whisperBytes
             case .parakeet:   engineBytes = parakeetBytes
+            // Mai proposto dall'onboarding (8/12/2026): il caso c'è perché lo switch è esaustivo.
+            case .cohere:     engineBytes = ModelInventory.expectedBytes(for: ModelInventory.cohereID) ?? 0
             }
 
             if formatter == .localLLM, free < engineBytes + cleanupBytes + diskHeadroomBytes {

@@ -145,9 +145,9 @@ struct TranscriptionSection: View {
         Group {
             PrefRow(title: L.t("Motore che ti ascolta", "The engine that hears you",
                                "Le moteur qui vous écoute"),
-                    note: L.t("Whisper indovina meglio i nomi che non gli hai insegnato e ti lascia scegliere la taglia del modello. Parakeet scarica 461 MB invece di 1,5 GB e risponde prima.",
-                              "Whisper guesses better at names you have not taught it, and lets you pick the model size. Parakeet downloads 461 MB instead of 1.5 GB and answers sooner.",
-                              "Whisper devine mieux les noms que vous ne lui avez pas appris et laisse choisir la taille du modèle. Parakeet télécharge 461 Mo au lieu de 1,5 Go et répond plus vite.")) {
+                    note: L.t("Whisper indovina meglio i nomi che non gli hai insegnato e ti lascia scegliere la taglia del modello. Parakeet scarica 461 MB invece di 1,5 GB e risponde prima. Cohere Nano pesa quanto Parakeet, è più recente e non conosce il russo.",
+                              "Whisper guesses better at names you have not taught it, and lets you pick the model size. Parakeet downloads 461 MB instead of 1.5 GB and answers sooner. Cohere Nano weighs as much as Parakeet, is newer, and does not know Russian.",
+                              "Whisper devine mieux les noms que vous ne lui avez pas appris et laisse choisir la taille du modèle. Parakeet télécharge 461 Mo au lieu de 1,5 Go et répond plus vite. Cohere Nano pèse autant que Parakeet, est plus récent et ne connaît pas le russe.")) {
                 ChipRow(options: SpeechEngine.allCases.map { ($0.rawValue, $0.title, $0.note) },
                         isOn: { draft.speechEngine.rawValue == $0 },
                         pick: { draft.speechEngine = SpeechEngine(rawValue: $0) ?? .whisper })

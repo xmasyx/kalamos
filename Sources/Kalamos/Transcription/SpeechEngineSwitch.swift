@@ -33,11 +33,14 @@ import os
 enum SpeechEngine: String, CaseIterable, Sendable {
     case whisper
     case parakeet
+    /// Cohere Transcribe 2.0 Nano, dal 2026-12-08: vedi `CohereTranscriber`.
+    case cohere
 
     var title: String {
         switch self {
         case .whisper: return "Whisper"
         case .parakeet: return "Parakeet"
+        case .cohere: return "Cohere Nano"
         }
     }
 
@@ -67,6 +70,9 @@ enum SpeechEngine: String, CaseIterable, Sendable {
         switch self {
         case .whisper: return "1,5 GB"
         case .parakeet: return "461 MB"
+        // Il russo accanto al peso: è l'unica lingua di Kalamos che la Nano non
+        // conosce, ed è vero su ogni Mac come il peso.
+        case .cohere: return L.t("519 MB · senza russo", "519 MB · no Russian", "519 Mo · sans russe")
         }
     }
 
@@ -86,11 +92,13 @@ final class SpeechEngineSwitch: Transcriber, @unchecked Sendable {
     private let selected: OSAllocatedUnfairLock<SpeechEngine>
     private let whisper: Transcriber
     private let parakeet: Transcriber
+    private let cohere: Transcriber
 
-    init(engine: SpeechEngine, whisper: Transcriber, parakeet: Transcriber) {
+    init(engine: SpeechEngine, whisper: Transcriber, parakeet: Transcriber, cohere: Transcriber) {
         self.selected = OSAllocatedUnfairLock(initialState: engine)
         self.whisper = whisper
         self.parakeet = parakeet
+        self.cohere = cohere
     }
 
     var engine: SpeechEngine { selected.withLock { $0 } }
@@ -102,6 +110,7 @@ final class SpeechEngineSwitch: Transcriber, @unchecked Sendable {
         switch selected.withLock({ $0 }) {
         case .whisper: return whisper
         case .parakeet: return parakeet
+        case .cohere: return cohere
         }
     }
 
@@ -140,5 +149,6 @@ final class SpeechEngineSwitch: Transcriber, @unchecked Sendable {
     func unloadNow() {
         whisper.unloadNow()
         parakeet.unloadNow()
+        cohere.unloadNow()
     }
 }

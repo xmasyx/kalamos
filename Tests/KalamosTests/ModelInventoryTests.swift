@@ -17,6 +17,8 @@ struct ModelInventoryRootsTests {
         if let parakeet = ModelInventory.parakeetRoot?.appendingPathComponent("parakeet-tdt-0.6b-v3") {
             #expect(ModelInventory.isDeletable(parakeet))
         }
+        #expect(ModelInventory.isDeletable(
+            ModelInventory.modelsRoot.appendingPathComponent(ModelInventory.cohereRepo)))
     }
 
     /// Le sue registrazioni vivono accanto ai modelli, sotto la stessa
@@ -132,8 +134,9 @@ struct ModelInventoryListingTests {
                                         speechModelID: ModelCatalog.speech[0].id,
                                         cleanupModelID: ModelCatalog.cleanup[0].id,
                                         formatterMode: .adaptive)
-        #expect(models.count == ModelCatalog.speech.count + ModelCatalog.cleanup.count + 2)
+        #expect(models.count == ModelCatalog.speech.count + ModelCatalog.cleanup.count + 3)
         #expect(models.filter { $0.family == .parakeet }.count == 1)
+        #expect(models.filter { $0.family == .cohere }.count == 1)
         #expect(models.filter { $0.family == .punctuation }.count == 1)
         #expect(models.allSatisfy { !$0.folders.isEmpty })
     }
@@ -150,6 +153,34 @@ struct ModelInventoryListingTests {
                                              cleanupModelID: ModelCatalog.cleanup[0].id, formatterMode: .ruleBased)
         #expect(conParakeet.first { $0.id == ModelCatalog.speech[0].id }?.selected == false)
         #expect(conParakeet.first { $0.family == .parakeet }?.selected == true)
+        #expect(conParakeet.first { $0.family == .cohere }?.selected == false)
+
+        let conCohere = ModelInventory.all(engine: .cohere, speechModelID: ModelCatalog.speech[0].id,
+                                           cleanupModelID: ModelCatalog.cleanup[0].id, formatterMode: .ruleBased)
+        #expect(conCohere.first { $0.family == .cohere }?.selected == true)
+        #expect(conCohere.first { $0.family == .parakeet }?.selected == false)
+        #expect(conCohere.first { $0.id == ModelCatalog.speech[0].id }?.selected == false)
+    }
+
+    /// «Scaricato» vuol dire che ci sono i file che `CoherePipeline.loadModels`
+    /// apre: una cartella con dentro solo il vocabolario è un download interrotto.
+    @Test func cohereIsCompleteOnlyWithTheFilesTheLoaderOpens() throws {
+        let tmp = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("kalamos-cohere-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let q8 = tmp.appendingPathComponent("q8")
+        try FileManager.default.createDirectory(at: q8, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: q8.appendingPathComponent("vocab.json"))
+        #expect(!ModelInventory.isCohereComplete(tmp))
+        for f in ["cohere_encoder.mlmodelc/weights/weight.bin", "cohere_encoder.mlmodelc/coremldata.bin",
+                  "cohere_decoder_cache_external_v3.mlmodelc/weights/weight.bin",
+                  "cohere_decoder_cache_external_v3.mlmodelc/coremldata.bin"] {
+            let url = q8.appendingPathComponent(f)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            try Data([0]).write(to: url)
+        }
+        #expect(ModelInventory.isCohereComplete(tmp))
     }
 
     /// Il modello di pulizia è «in uso» solo se la modalità lo chiama davvero.
@@ -184,9 +215,9 @@ struct ModelInventoryListingTests {
             ModelInventory.all(engine: .parakeet, speechModelID: ModelCatalog.speech[0].id,
                                cleanupModelID: ModelCatalog.cleanup[0].id, formatterMode: .localLLM))
         let ascolto = shelves.first { $0.kind == .transcription }?.models ?? []
-        #expect(ascolto.allSatisfy { $0.family == .speech || $0.family == .parakeet })
+        #expect(ascolto.allSatisfy { $0.family == .speech || $0.family == .parakeet || $0.family == .cohere })
         #expect(ascolto.prefix(ModelCatalog.speech.count).map(\.id) == ModelCatalog.speech.map(\.id))
-        #expect(ascolto.count == ModelCatalog.speech.count + 1)
+        #expect(ascolto.count == ModelCatalog.speech.count + 2)
 
         let rifinitura = shelves.filter(\.kind.isRefinement).flatMap(\.models)
         #expect(rifinitura.allSatisfy { $0.family == .cleanup || $0.family == .punctuation })
