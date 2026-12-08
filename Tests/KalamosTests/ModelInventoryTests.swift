@@ -174,12 +174,18 @@ struct ModelInventoryListingTests {
         #expect(!ModelInventory.isCohereComplete(tmp))
         for f in ["cohere_encoder.mlmodelc/weights/weight.bin", "cohere_encoder.mlmodelc/coremldata.bin",
                   "cohere_decoder_cache_external_v3.mlmodelc/weights/weight.bin",
-                  "cohere_decoder_cache_external_v3.mlmodelc/coremldata.bin"] {
+                  "cohere_decoder_cache_external_v3.mlmodelc/coremldata.bin",
+                  "cohere_encoder.mlmodelc/model.mil"] {
+            #expect(!ModelInventory.isCohereComplete(tmp), "completo prima di \(f)")
             let url = q8.appendingPathComponent(f)
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true)
             try Data([0]).write(to: url)
         }
+        // Manca ancora il model.mil del decoder: il download interrotto proprio lì.
+        #expect(!ModelInventory.isCohereComplete(tmp))
+        let ultimo = q8.appendingPathComponent("cohere_decoder_cache_external_v3.mlmodelc/model.mil")
+        try Data([0]).write(to: ultimo)
         #expect(ModelInventory.isCohereComplete(tmp))
     }
 

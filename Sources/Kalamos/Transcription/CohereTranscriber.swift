@@ -51,6 +51,11 @@ final class CohereTranscriber: Transcriber, Sendable {
 
     /// Download only, no loading. Shared by the engine and the Modelli page.
     static func download(progress: @escaping @Sendable (Double) -> Void) async throws {
+        // Lo stesso motivo di `WhisperKitTranscriber.prepare`: il monitor di rete di
+        // HubApi parte «scollegato» e su una rete a consumo o a basso traffico manda
+        // lo hub in modalità offline, quindi il primo download fallirebbe con
+        // «Repository not available locally». (Rilievo della revisione, 8/12/2026.)
+        setenv("CI_DISABLE_NETWORK_MONITOR", "1", 1)
         let hub = HubApi(downloadBase: ModelStorage.base)
         _ = try await hub.snapshot(from: repoID, matching: globs) { p in
             progress(p.fractionCompleted)
@@ -115,11 +120,17 @@ final class CohereTranscriber: Transcriber, Sendable {
         let result = try await pipeline.transcribeLong(
             audio: samples, models: models, language: language)
         let text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if result.cappedWindows > 0 {
+            Log.write("cohere: \(result.cappedWindows) finestra/e senza fine, la coda è stata tagliata")
+        }
         scheduleIdleUnload()
 
         // Cohere reports no language. Same rule as Parakeet: the user's choice
         // when there is one, otherwise the word-marker hint, nil when unsure.
-        let detected = forced ?? LanguageHint.guess(text).flatMap {
+        // Un russo forzato non arriva a Cohere (`language` è nil), quindi il testo è
+        // nella lingua che ha scelto lui: l'etichetta allora viene dal testo, non dalla scelta.
+        let trusted = language == nil ? nil : forced
+        let detected = trusted ?? LanguageHint.guess(text).flatMap {
             allowedLanguages.contains($0) ? $0 : nil
         }
         Log.write("cohere: lang=\(detected?.rawValue ?? "?") text=\"\(text)\"")

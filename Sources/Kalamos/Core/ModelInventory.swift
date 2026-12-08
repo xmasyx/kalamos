@@ -271,10 +271,14 @@ enum ModelInventory {
     static func isCohereComplete(_ folder: URL) -> Bool {
         let fm = FileManager.default
         let q8 = folder.appendingPathComponent("q8", isDirectory: true)
+        // Anche i due `model.mil`: lo hub scarica in ordine casuale, e un download
+        // interrotto dopo gli altri file sembrerebbe completo per sempre (revisione, 8/12/2026).
         return ["cohere_encoder.mlmodelc/weights/weight.bin",
                 "cohere_encoder.mlmodelc/coremldata.bin",
+                "cohere_encoder.mlmodelc/model.mil",
                 "cohere_decoder_cache_external_v3.mlmodelc/weights/weight.bin",
                 "cohere_decoder_cache_external_v3.mlmodelc/coremldata.bin",
+                "cohere_decoder_cache_external_v3.mlmodelc/model.mil",
                 "vocab.json"]
             .allSatisfy { fm.fileExists(atPath: q8.appendingPathComponent($0).path) }
     }
