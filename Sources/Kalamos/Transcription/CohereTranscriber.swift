@@ -29,7 +29,7 @@ import Hub
 /// Cohere models by itself: Kalamos fetches the q8 CoreML bundle from
 /// `FluidInference/cohere-transcribe-2.0-nano-coreml` into its own models root,
 /// so the Modelli page measures and deletes it like the others.
-final class CohereTranscriber: Transcriber, @unchecked Sendable {
+final class CohereTranscriber: Transcriber, Sendable {
     private let pipeline = CoherePipeline()
     private let modelsBox = OSAllocatedUnfairLock<CoherePipeline.LoadedModels?>(initialState: nil)
     private let idleBox = OSAllocatedUnfairLock<Task<Void, Never>?>(initialState: nil)
