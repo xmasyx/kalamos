@@ -5,6 +5,34 @@ it. Numbers here come from benchmarks in the repo or from real use, never from
 an estimate.
 
 
+## v1.9.0
+
+### Un terzo motore: Cohere Transcribe 2.0 Nano
+
+In Trascrizione adesso c'è «Cohere Nano», accanto a Whisper e Parakeet. Pesa 526 MB, si scarica
+dalla pagina Modelli come gli altri e si cancella col cestino. Riconosce da solo italiano, inglese e
+francese, scrive i numeri in cifre e sulle dettature oltre i 35 secondi usa una finestra scorrevole.
+Non conosce il russo: per dettare in russo restano Whisper e Parakeet. Non ha
+un vocabolario proprio, quindi i nomi passano dalla riparazione da vocabolario di Kalamos.
+
+Misurato dentro l'app su 158 dettature reali riviste a mano, con la riparazione da vocabolario
+accesa: Nano 5,0% di errori sulle parole, Parakeet 7,8%, Whisper 4,6%. Nel testa a testa con
+Parakeet la Nano fa meglio in 74 dettature e peggio in 9. Il confronto con Whisper pende verso di
+lui, perché metà delle trascrizioni di riferimento sono testi di Whisper confermati così com'erano.
+Whisper resta il motore proposto alla prima apertura.
+
+### FluidAudio 0.18.6
+
+La libreria che fa girare Parakeet e la Nano passa a 0.18.6. Su Parakeet cambia 6 dettature su 158,
+e l'errore passa da 7,93% a 8,02%.
+
+### Ritocchi
+
+Il pannello del download dice solo «Download del modello in corso» e la percentuale. Quando cancelli
+il modello che stai usando, la conferma ti dice che per dettare con un altro motore lo scegli in
+Trascrizione.
+
+
 ## v1.8.0
 
 ### I modelli si scaricano dalla pagina Modelli
